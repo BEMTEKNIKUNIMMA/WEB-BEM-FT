@@ -1,0 +1,189 @@
+rules_version = '2';
+service cloud.firestore {
+
+  match /databases/{database}/documents {
+    // ADMIN = user login yang punya dokumen admins/<email> (dikelola via Console)
+    function isAdmin() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email));
+    }
+
+    function sesiAktif(sesiId) {
+      return get(/databases/$(database)/documents/sesi/$(sesiId)).data;
+    }
+
+    function sesiMasihBuka(s) {
+      return s.status == "buka"
+        && (
+          ("bukaManual" in s && s.bukaManual == true)
+          || !("mulai" in s)
+          || s.mulai == null
+          || request.time <= s.mulai + duration.value(60, 'm')
+        );
+    }
+
+    function absenAnggotaValid(docId) {
+      return request.auth != null
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.sesiId is string
+        && docId == request.resource.data.sesiId + "_" + request.auth.token.email
+        && request.resource.data.status in ["hadir", "telat", "ijin", "alpha"]
+        && request.resource.data.masukJam is timestamp
+        && !("autoAlpha" in request.resource.data)
+        && (!("alasan" in request.resource.data)
+            || (request.resource.data.alasan is string
+                && request.resource.data.alasan.size() <= 300))
+        && (!("fotoBukti" in request.resource.data)
+            || (request.resource.data.fotoBukti is string
+                && request.resource.data.fotoBukti.matches("^data:image/(jpeg|png|webp);base64,.*")
+                && request.resource.data.fotoBukti.size() <= 400000))
+        && (request.resource.data.status != "ijin"
+            || ("alasan" in request.resource.data
+                && request.resource.data.alasan is string
+                && request.resource.data.alasan.size() >= 3
+                && "fotoBukti" in request.resource.data
+                && request.resource.data.fotoBukti is string))
+        && get(/databases/$(database)/documents/anggota/$(request.auth.token.email)).data.aktif == true
+        && sesiMasihBuka(sesiAktif(request.resource.data.sesiId))
+        && (request.resource.data.status == "ijin"
+            || !("mulai" in sesiAktif(request.resource.data.sesiId))
+            || sesiAktif(request.resource.data.sesiId).mulai == null
+            || request.time >= sesiAktif(request.resource.data.sesiId).mulai);
+    }
+
+    // Admin boleh memastikan dirinya admin (dipakai route upload foto server-side).
+    match /admins/{email} {
+      allow read: if request.auth != null && request.auth.token.email == email;
+    }
+
+    // ---------- konten publik ----------
+    match /proker/{doc} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /info/{doc} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /visi_misi/{doc} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /pengurus/{doc} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ASPIRASI: publik hanya boleh menambah dengan isi terpantau.
+    match /aspirasi/{doc} {
+      allow create: if request.resource.data.pesan is string
+                     && request.resource.data.pesan.size() >= 5
+                     && request.resource.data.pesan.size() <= 1000
+                     && request.resource.data.nama is string
+                     && request.resource.data.nama.size() <= 100
+                     && request.resource.data.prodi is string
+                     && request.resource.data.prodi.size() <= 100
+                     && request.resource.data.status == "baru";
+      allow read, update, delete: if isAdmin();
+    }
+
+    // ---------- ABSHEN INTERNAL ----------
+    // Anggota: publik boleh cek 1 email (untuk form self-register),
+    // tapi tidak bisa ngelist daftar anggota => privasi 50 anggota aman.
+    match /anggota/{email} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Jadwal rutin & sesi absen: dibaca anggota (buat nampilin sesi buka),
+    // dibuat/diubah cuma admin.
+    match /jadwal/{doc} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+    match /sesi/{doc} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Absensi: doc id harus "<sesiId>_<email>" (auto 1x per sesi).
+    // Anggota cuma bisa bikin utk dirinya, hanya saat sesi "buka",
+    // hanya kalo dia anggota aktif; update cuma boleh ngisi jam keluar;
+    // record punya sendiri boleh di-get, tapi nggak bisa ngelist punya orang.
+    match /absensi/{doc} {
+      allow get: if isAdmin() || (
+        request.auth != null
+        && (resource == null || resource.data.email == request.auth.token.email)
+      );
+      allow list: if isAdmin();
+      allow create: if isAdmin() || absenAnggotaValid(doc);
+      allow update: if isAdmin() || (
+        request.auth != null
+        && resource.data.email == request.auth.token.email
+        && (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["keluarJam"])
+          || (
+            "autoAlpha" in resource.data
+            && resource.data.autoAlpha == true
+            && request.resource.data.sesiId == resource.data.sesiId
+            && absenAnggotaValid(doc)
+          )
+        )
+      );
+      allow delete: if isAdmin();
+    }
+
+    // ---------- KANBAN TUGAS (judul oleh admin, tugas terbuka tanpa login) ----------
+    match /kanban_boards/{doc} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Daftar nama PIC (diisi dari nama anggota aktif oleh admin, tanpa mengekspos email).
+    match /kanban_meta/{doc} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /kanban/{doc} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null
+                             && request.resource.data.judul is string
+                             && request.resource.data.judul.size() >= 1
+                             && request.resource.data.judul.size() <= 140
+                             && request.resource.data.status in ["todo", "doing", "done"]
+                             && (!("boardId" in request.resource.data)
+                                 || (request.resource.data.boardId is string
+                                     && request.resource.data.boardId.size() <= 80))
+                             && (!("sie" in request.resource.data)
+                                 || (request.resource.data.sie is string
+                                     && request.resource.data.sie.size() <= 60))
+                             && (!("catatan" in request.resource.data)
+                                 || (request.resource.data.catatan is string
+                                     && request.resource.data.catatan.size() <= 2000))
+                             && (!("foto" in request.resource.data)
+                                 || (request.resource.data.foto is string
+                                     && request.resource.data.foto.size() <= 500))
+                             && (!("dokumen" in request.resource.data)
+                                 || (request.resource.data.dokumen is string
+                                     && request.resource.data.dokumen.size() <= 500))
+                             && (!("dokumenNama" in request.resource.data)
+                                 || (request.resource.data.dokumenNama is string
+                                     && request.resource.data.dokumenNama.size() <= 120))
+                             && (!("pic" in request.resource.data)
+                                 || (request.resource.data.pic is string
+                                     && request.resource.data.pic.size() <= 80))
+                             && (!("createdBy" in request.resource.data)
+                                 || (request.resource.data.createdBy is string
+                                     && request.resource.data.createdBy.size() <= 80))
+                             && (!("updatedBy" in request.resource.data)
+                                 || (request.resource.data.updatedBy is string
+                                     && request.resource.data.updatedBy.size() <= 80))
+                             && (!("deadline" in request.resource.data)
+                                 || (request.resource.data.deadline is string
+                                     && request.resource.data.deadline.size() <= 20));
+      allow delete: if request.auth != null;
+    }
+  }
+}
