@@ -11,11 +11,11 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://bem-ft-unimma.vercel.app"),
+  metadataBase: new URL("https://www.bemftunimma.my.id"),
   title: "BEM FT UNIMMA",
   description:
     "Website resmi BEM Fakultas Teknik UNIMMA: informasi kegiatan, program kerja, dan aspirasi mahasiswa Fakultas Teknik.",
-  alternates: { canonical: "https://bem-ft-unimma.vercel.app" },
+  alternates: { canonical: "https://www.bemftunimma.my.id" },
   icons: {
     icon: "/icon.png",
     shortcut: "/icon.png",
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     title: "BEM FT UNIMMA",
     description:
       "Website resmi BEM Fakultas Teknik UNIMMA: informasi kegiatan, program kerja, dan aspirasi mahasiswa Fakultas Teknik.",
-    url: "https://bem-ft-unimma.vercel.app",
+    url: "https://www.bemftunimma.my.id",
     siteName: "BEM FT UNIMMA",
     locale: "id_ID",
     images: [
@@ -64,10 +64,10 @@ export default function RootLayout({
               "@type": "Organization",
               name: "BEM FT UNIMMA",
               alternateName: "Badan Eksekutif Mahasiswa Fakultas Teknik UNIMMA",
-              url: "https://bem-ft-unimma.vercel.app",
+              url: "https://www.bemftunimma.my.id",
               logo: {
                 "@type": "ImageObject",
-                url: "https://bem-ft-unimma.vercel.app/logo.png",
+                url: "https://www.bemftunimma.my.id/logo.png",
                 width: 512,
                 height: 512,
               },
@@ -86,7 +86,7 @@ export default function RootLayout({
               "@context": "https://schema.org",
               "@type": "WebSite",
               name: "BEM FT UNIMMA",
-              url: "https://bem-ft-unimma.vercel.app",
+              url: "https://www.bemftunimma.my.id",
               inLanguage: "id-ID",
             }).replace(/</g, "\\u003c"),
           }}

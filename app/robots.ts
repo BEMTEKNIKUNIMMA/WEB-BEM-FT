@@ -7,6 +7,6 @@ export default function robots(): MetadataRoute.Robots {
       allow: "/",
       disallow: ["/admin", "/absen"],
     },
-    sitemap: "https://bem-ft-unimma.vercel.app/sitemap.xml",
+    sitemap: "https://www.bemftunimma.my.id/sitemap.xml",
   };
 }

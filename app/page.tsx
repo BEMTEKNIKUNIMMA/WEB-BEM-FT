@@ -32,7 +32,7 @@ export default function Home() {
                     "@type": "ListItem",
                     position: 1,
                     name: "Beranda",
-                    item: "https://bem-ft-unimma.vercel.app/",
+                    item: "https://www.bemftunimma.my.id/",
                   },
                 ],
               }).replace(/</g, "\\u003c"),

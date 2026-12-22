@@ -3,13 +3,13 @@ import type { MetadataRoute } from "next";
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: "https://bem-ft-unimma.vercel.app",
+      url: "https://www.bemftunimma.my.id",
       lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 1,
     },
     {
-      url: "https://bem-ft-unimma.vercel.app/tentang-kami",
+      url: "https://www.bemftunimma.my.id/tentang-kami",
       lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.8,
