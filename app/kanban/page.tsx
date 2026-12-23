@@ -12,12 +12,13 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   Bell,
   CalendarCheck,
   ListChecks,
   LogOut,
-  Plus,
+  Menu,
+  User as UserIcon,
+  X,
 } from "lucide-react";
 import {
   addDoc,
@@ -277,6 +278,26 @@ export default function KanbanPage() {
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<KanbanStatus | null>(null);
   const [membersOpenMobile, setMembersOpenMobile] = useState(false);
+  const [navMenuOpen, setNavMenuOpen] = useState(false);
+  const navWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!navMenuOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setNavMenuOpen(false);
+    }
+    function onPointerDown(e: MouseEvent) {
+      if (navWrapRef.current && !navWrapRef.current.contains(e.target as Node)) {
+        setNavMenuOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [navMenuOpen]);
 
   useEffect(() => {
     if (!db) return;
@@ -619,7 +640,7 @@ export default function KanbanPage() {
 
       const notif = new Notification(judulNotif, {
         body: isiNotif,
-        icon: "/logo.png",
+        icon: "/logo-mark.png",
         tag: `kanban-deadline-${activeBoard.id}-${today}`,
       });
       notif.onclick = () => {
@@ -1032,22 +1053,42 @@ export default function KanbanPage() {
 
   return (
     <div className="kb-page">
-      <header className="abs-hero abs-hero--compact kb-header">
-        <div className="abs-hero-row kb-top-bar">
-          <nav className="kb-nav-links" aria-label="Navigasi Kanban">
-            <Link className="kb-nav-link" href="/">
-              <ArrowLeft size={14} aria-hidden /> Web utama
+      <div className="kb-nav-wrap" ref={navWrapRef}>
+        <header className="kb-navbar-bar">
+          <div className="kb-navbar-left">
+            <Link
+              href="/"
+              className="kb-brand-link"
+              title="Kembali ke beranda BEM FT UNIMMA"
+            >
+              <span className="adm-logo-wrap kb-logo-wrap">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  className="adm-logo"
+                  src="/logo-mark.png"
+                  alt=""
+                  width={28}
+                  height={28}
+                />
+              </span>
+              <span className="kb-brand-name">BEM FT UNIMMA</span>
             </Link>
-            <Link className="kb-nav-link" href="/absen">
-              <CalendarCheck size={14} aria-hidden /> Absensi
-            </Link>
-            {member.admin && (
-              <Link className="kb-nav-link" href="/admin?tab=kanban">
-                <ListChecks size={14} aria-hidden /> Kelola Judul
-                <span className="kb-admin-tag">Admin</span>
+
+            <span className="kb-nav-divider" aria-hidden="true" />
+
+            <nav className="kb-nav-links kb-desktop-only" aria-label="Navigasi Kanban">
+              <Link className="kb-nav-link" href="/absen">
+                <CalendarCheck size={14} aria-hidden /> Absensi
               </Link>
-            )}
-          </nav>
+              {member.admin && (
+                <Link className="kb-nav-link" href="/admin?tab=kanban">
+                  <ListChecks size={14} aria-hidden /> Kelola Judul
+                  <span className="kb-admin-tag">Admin</span>
+                </Link>
+              )}
+            </nav>
+          </div>
+
           <div className="kb-top-actions">
             <button
               type="button"
@@ -1058,6 +1099,7 @@ export default function KanbanPage() {
               aria-expanded={showNotifBox}
               onClick={() => {
                 setNotifInfo("");
+                setNavMenuOpen(false);
                 if (showNotifBox) {
                   setNotifPanelOpen(false);
                   setNotifDismissed(true);
@@ -1068,55 +1110,86 @@ export default function KanbanPage() {
               }}
             >
               <Bell size={16} strokeWidth={2.2} aria-hidden />
-              <span>Pengingat</span>
+              <span className="kb-bell-label">Pengingat</span>
               {urgentTasks.length > 0 && (
                 <span className="kb-bell-count">{urgentTasks.length}</span>
               )}
             </button>
-            {mySies.length > 0 && (
-              <button
-                type="button"
-                className="adm-btn small kb-primary-add"
-                onClick={() => openNewForm("todo")}
-              >
-                <Plus size={15} aria-hidden /> Tambah tugas
-              </button>
-            )}
+
+            <span className="kb-user-chip" title={member.nama}>
+              <UserIcon size={13} aria-hidden />
+              <span className="kb-user-name">{member.nama}</span>
+            </span>
+
             <button
               type="button"
-              className="kb-logout-btn"
+              className="kb-logout-btn kb-desktop-only"
               aria-label={`Keluar (${member.nama})`}
+              title="Keluar"
               onClick={() => signOut(auth!)}
             >
-              <LogOut size={14} aria-hidden /> Keluar
-              <span className="kb-logout-name">({member.nama})</span>
+              <LogOut size={14} aria-hidden />
+              <span>Keluar</span>
+            </button>
+
+            <button
+              type="button"
+              className={`kb-menu-btn ${navMenuOpen ? "is-open" : ""}`}
+              aria-label={navMenuOpen ? "Tutup menu" : "Buka menu navigasi"}
+              aria-expanded={navMenuOpen}
+              onClick={() => setNavMenuOpen((v) => !v)}
+            >
+              {navMenuOpen ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
             </button>
           </div>
-        </div>
+        </header>
 
-        <div className="kb-title-row">
-          <div className="abs-brand">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="Logo BEM FT" />
-            <div>
-              <span className="kb-eyebrow">BEM FT UNIMMA</span>
-              <h1>{activeBoard.judul}</h1>
-              <p title={mySies.length ? `Bisa edit: ${mySies.join(", ")}` : undefined}>
-                Papan tugas per sie ·{" "}
-                {mySies.length === 0
-                  ? "Hanya bisa membaca"
-                  : mySies.length === sieList.length
-                    ? "Bisa edit semua sie"
-                    : `Bisa edit: ${mySies.join(", ")}`}
-              </p>
+        {navMenuOpen && (
+          <div className="kb-mobile-drawer" role="region" aria-label="Menu Kanban">
+            <div className="kb-mobile-user">
+              <UserIcon size={14} aria-hidden />
+              <span>{member.nama}</span>
             </div>
+            <nav className="kb-mobile-nav" aria-label="Navigasi seluler">
+              <Link
+                className="kb-mobile-item"
+                href="/absen"
+                onClick={() => setNavMenuOpen(false)}
+              >
+                <CalendarCheck size={16} aria-hidden />
+                <span>Absensi</span>
+              </Link>
+              {member.admin && (
+                <Link
+                  className="kb-mobile-item"
+                  href="/admin?tab=kanban"
+                  onClick={() => setNavMenuOpen(false)}
+                >
+                  <ListChecks size={16} aria-hidden />
+                  <span>Kelola Judul</span>
+                  <span className="kb-admin-tag">Admin</span>
+                </Link>
+              )}
+              <button
+                type="button"
+                className="kb-mobile-item is-danger"
+                onClick={() => {
+                  setNavMenuOpen(false);
+                  void signOut(auth!);
+                }}
+              >
+                <LogOut size={16} aria-hidden />
+                <span>Keluar</span>
+              </button>
+            </nav>
           </div>
+        )}
+      </div>
 
-          <div
-            className={`kb-board-meta ${
-              visibleBoards.length > 1 ? "" : "is-summary-only"
-            }`}
-          >
+      <section className="kb-board-head" aria-label="Info papan tugas">
+        <div className="kb-board-heading">
+          <div className="kb-board-title-line">
+            <h1>{activeBoard.judul}</h1>
             {visibleBoards.length > 1 && (
               <select
                 className="adm-in kb-board-select"
@@ -1132,17 +1205,17 @@ export default function KanbanPage() {
                 ))}
               </select>
             )}
-            <div className="kb-summary">
-              <span>
-                To Do: <strong>{grouped.todo.length}</strong>
-              </span>
-              <span>
-                Selesai: <strong>{grouped.done.length}</strong>
-              </span>
-            </div>
           </div>
+          <p title={mySies.length ? `Bisa edit: ${mySies.join(", ")}` : undefined}>
+            Papan tugas per sie ·{" "}
+            {mySies.length === 0
+              ? "Hanya bisa membaca"
+              : mySies.length === sieList.length
+                ? "Bisa edit semua sie"
+                : `Bisa edit: ${mySies.join(", ")}`}
+          </p>
         </div>
-      </header>
+      </section>
 
       {showNotifBox && (
         <section className="kb-notif-box" aria-label="Pengingat deadline tugas">

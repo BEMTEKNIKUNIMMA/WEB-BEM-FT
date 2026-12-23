@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
+import { KanbanSquare, LogOut, Menu, User as UserIcon, X } from "lucide-react";
 import {
   onAuthStateChanged,
   createUserWithEmailAndPassword,
@@ -98,6 +99,26 @@ export default function AbsenPage() {
   const [izinErr, setIzinErr] = useState("");
   const [fotoModal, setFotoModal] = useState<FotoBuktiPreview | null>(null);
   const [sekarang, setSekarang] = useState(() => new Date());
+  const [navMenuOpen, setNavMenuOpen] = useState(false);
+  const navWrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!navMenuOpen) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setNavMenuOpen(false);
+    }
+    function onPointerDown(e: MouseEvent) {
+      if (navWrapRef.current && !navWrapRef.current.contains(e.target as Node)) {
+        setNavMenuOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onPointerDown);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [navMenuOpen]);
 
   useEffect(() => {
     if (!auth) return;
@@ -493,7 +514,7 @@ export default function AbsenPage() {
         <div className="abs-hero">
           <Link href="/" className="abs-hero-logo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/logo.png" alt="BEM FT" />
+            <img src="/logo-mark.png" alt="BEM FT" width={36} height={36} />
             <span>BEM FT UNIMMA</span>
           </Link>
           <h1>Absensi Anggota</h1>
@@ -574,26 +595,95 @@ export default function AbsenPage() {
 
   return (
     <div className="abs-page">
-      <div className="abs-hero abs-hero--compact kb-header">
-        <div className="abs-hero-row">
-          <nav className="kb-nav-links" aria-label="Navigasi Absensi">
-            <Link className="kb-nav-link" href="/">← Web utama</Link>
-            <Link className="kb-nav-link" href="/kanban">Kanban</Link>
-          </nav>
-          <button className="kb-logout-btn" type="button" onClick={() => signOut(auth!)}>
-            Keluar
-          </button>
-        </div>
-        <div className="abs-brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="" />
-          <div>
-            <span className="kb-eyebrow">BEM FT UNIMMA</span>
-            <h1>Absensi</h1>
-            <p>{namaSaya ? `${namaSaya} · ${user.email}` : user.email}</p>
+      <div className="kb-nav-wrap" ref={navWrapRef}>
+        <header className="kb-navbar-bar">
+          <div className="kb-navbar-left">
+            <Link
+              href="/"
+              className="kb-brand-link"
+              title="Kembali ke beranda BEM FT UNIMMA"
+            >
+              <span className="adm-logo-wrap kb-logo-wrap">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  className="adm-logo"
+                  src="/logo-mark.png"
+                  alt=""
+                  width={28}
+                  height={28}
+                />
+              </span>
+              <span className="kb-brand-name">BEM FT UNIMMA</span>
+            </Link>
+
+            <span className="kb-nav-divider" aria-hidden="true" />
+
+            <nav className="kb-nav-links kb-desktop-only" aria-label="Navigasi Absensi">
+              <Link className="kb-nav-link" href="/kanban">
+                <KanbanSquare size={14} aria-hidden /> Kanban
+              </Link>
+            </nav>
           </div>
-        </div>
+
+          <div className="kb-top-actions">
+            <button
+              className="kb-logout-btn kb-desktop-only"
+              type="button"
+              onClick={() => signOut(auth!)}
+            >
+              <LogOut size={14} aria-hidden />
+              <span>Keluar</span>
+            </button>
+
+            <button
+              type="button"
+              className={`kb-menu-btn ${navMenuOpen ? "is-open" : ""}`}
+              aria-label={navMenuOpen ? "Tutup menu" : "Buka menu navigasi"}
+              aria-expanded={navMenuOpen}
+              onClick={() => setNavMenuOpen((v) => !v)}
+            >
+              {navMenuOpen ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
+            </button>
+          </div>
+        </header>
+
+        {navMenuOpen && (
+          <div className="kb-mobile-drawer" role="region" aria-label="Menu Absensi">
+            <div className="kb-mobile-user">
+              <UserIcon size={14} aria-hidden />
+              <span>{namaSaya || user.email}</span>
+            </div>
+            <nav className="kb-mobile-nav" aria-label="Navigasi seluler">
+              <Link
+                className="kb-mobile-item"
+                href="/kanban"
+                onClick={() => setNavMenuOpen(false)}
+              >
+                <KanbanSquare size={16} aria-hidden />
+                <span>Kanban</span>
+              </Link>
+              <button
+                type="button"
+                className="kb-mobile-item is-danger"
+                onClick={() => {
+                  setNavMenuOpen(false);
+                  void signOut(auth!);
+                }}
+              >
+                <LogOut size={16} aria-hidden />
+                <span>Keluar</span>
+              </button>
+            </nav>
+          </div>
+        )}
       </div>
+
+      <section className="kb-board-head" aria-label="Info halaman absensi">
+        <div className="kb-board-heading">
+          <h1>Absensi</h1>
+          <p>{namaSaya ? `${namaSaya} · ${user.email}` : user.email}</p>
+        </div>
+      </section>
 
       {err && <p className="adm-err">{err}</p>}
       {loadErr && <p className="adm-err">{loadErr}</p>}
