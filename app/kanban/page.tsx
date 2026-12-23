@@ -1077,13 +1077,14 @@ export default function KanbanPage() {
             <span className="kb-nav-divider" aria-hidden="true" />
 
             <nav className="kb-nav-links kb-desktop-only" aria-label="Navigasi Kanban">
-              <Link className="kb-nav-link" href="/absen">
-                <CalendarCheck size={14} aria-hidden /> Absensi
-              </Link>
-              {member.admin && (
+              {member.admin ? (
                 <Link className="kb-nav-link" href="/admin?tab=kanban">
                   <ListChecks size={14} aria-hidden /> Kelola Judul
                   <span className="kb-admin-tag">Admin</span>
+                </Link>
+              ) : (
+                <Link className="kb-nav-link" href="/absen">
+                  <CalendarCheck size={14} aria-hidden /> Absensi
                 </Link>
               )}
             </nav>
@@ -1151,15 +1152,7 @@ export default function KanbanPage() {
               <span>{member.nama}</span>
             </div>
             <nav className="kb-mobile-nav" aria-label="Navigasi seluler">
-              <Link
-                className="kb-mobile-item"
-                href="/absen"
-                onClick={() => setNavMenuOpen(false)}
-              >
-                <CalendarCheck size={16} aria-hidden />
-                <span>Absensi</span>
-              </Link>
-              {member.admin && (
+              {member.admin ? (
                 <Link
                   className="kb-mobile-item"
                   href="/admin?tab=kanban"
@@ -1168,6 +1161,15 @@ export default function KanbanPage() {
                   <ListChecks size={16} aria-hidden />
                   <span>Kelola Judul</span>
                   <span className="kb-admin-tag">Admin</span>
+                </Link>
+              ) : (
+                <Link
+                  className="kb-mobile-item"
+                  href="/absen"
+                  onClick={() => setNavMenuOpen(false)}
+                >
+                  <CalendarCheck size={16} aria-hidden />
+                  <span>Absensi</span>
                 </Link>
               )}
               <button
