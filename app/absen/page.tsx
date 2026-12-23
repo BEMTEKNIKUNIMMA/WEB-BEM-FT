@@ -574,7 +574,7 @@ export default function AbsenPage() {
 
   return (
     <div className="abs-page">
-      <div className="abs-hero abs-hero--compact">
+      <div className="abs-hero abs-hero--compact kb-header">
         <div className="abs-hero-row">
           <nav className="kb-nav-links" aria-label="Navigasi Absensi">
             <Link className="kb-nav-link" href="/">← Web utama</Link>
@@ -588,6 +588,7 @@ export default function AbsenPage() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/logo.png" alt="" />
           <div>
+            <span className="kb-eyebrow">BEM FT UNIMMA</span>
             <h1>Absensi</h1>
             <p>{namaSaya ? `${namaSaya} · ${user.email}` : user.email}</p>
           </div>

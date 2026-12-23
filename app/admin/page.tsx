@@ -14,6 +14,11 @@ import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { auth } from "@/lib/firebase-auth";
 import { syncPicAnggotaFromDb } from "@/lib/kanban";
+import {
+  KanbanSquare,
+  LogOut,
+  Mail,
+} from "lucide-react";
 import { KoleksiPanel } from "./KoleksiPanel";
 import { AnggotaPanel } from "./AnggotaPanel";
 import { PengurusPanel } from "./PengurusPanel";
@@ -94,24 +99,39 @@ function AdminPanel() {
   return (
     <div className="adm-wrap">
       <div className="adm-top">
-        <div className="adm-brand">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="adm-logo" src="/logo.png" alt="" />
-          <h1 className="adm-h1">Admin BEM FT</h1>
-        </div>
-        <div className="adm-row">
-          <Link className="adm-link" href="/">
-            &larr; Lihat situs
-          </Link>
+        <Link
+          href="/"
+          className="adm-brand"
+          title="Kembali ke beranda BEM FT UNIMMA"
+        >
+          <span className="adm-logo-wrap">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className="adm-logo"
+              src="/logo-mark.png"
+              alt=""
+              width={36}
+              height={36}
+            />
+          </span>
+          <span className="adm-brand-text">
+            <span className="adm-eyebrow">BEM FT UNIMMA</span>
+            <h1 className="adm-h1">Admin BEM FT</h1>
+          </span>
+        </Link>
+        <div className="adm-bar-actions">
           <Link className="adm-link" href="/kanban">
-            Kanban
+            <KanbanSquare size={15} aria-hidden /> Kanban
           </Link>
-          <span className="adm-mail">{user.email}</span>
+          <span className="adm-mail" title={user.email ?? ""}>
+            <Mail size={13} aria-hidden />
+            <span className="adm-mail-text">{user.email}</span>
+          </span>
           <button
-            className="adm-btn small ghost"
+            className="adm-btn small ghost adm-logout"
             onClick={() => signOut(auth!)}
           >
-            Keluar
+            <LogOut size={14} aria-hidden /> Keluar
           </button>
         </div>
       </div>
@@ -239,7 +259,7 @@ function Login() {
       <div className="abs-hero">
         <Link href="/" className="abs-hero-logo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.png" alt="BEM FT" />
+          <img src="/logo-mark.png" alt="BEM FT" width={36} height={36} />
           <span>BEM FT UNIMMA</span>
         </Link>
         <h1>Admin BEM FT</h1>
