@@ -149,7 +149,9 @@ function DeptTree({ list }: { list: Pengurus[] }) {
 export default function TentangKamiContent() {
   const [visi, setVisi] = useState("");
   const [misi, setMisi] = useState<string[]>([]);
-  const [adaKonten, setAdaKonten] = useState(false);
+  const [vmStatus, setVmStatus] = useState<"loading" | "ready" | "error">(
+    db ? "loading" : "ready",
+  );
   const [pengurus, setPengurus] = useState<Pengurus[] | null>(null);
 
   useEffect(() => {
@@ -158,12 +160,20 @@ export default function TentangKamiContent() {
       try {
         const vDoc = await getDoc(doc(db!, "visi_misi", PERIODE_DOC_ID));
         if (vDoc.exists()) {
-          setVisi((vDoc.data().visi as string) ?? "");
-          setMisi((vDoc.data().misi as string[]) ?? []);
-          setAdaKonten(true);
+          const rawVisi = (vDoc.data().visi as string) ?? "";
+          const rawMisi = Array.isArray(vDoc.data().misi)
+            ? (vDoc.data().misi as unknown[]).filter(
+                (item): item is string =>
+                  typeof item === "string" && !!item.trim(),
+              )
+            : [];
+          setVisi(rawVisi.trim());
+          setMisi(rawMisi);
         }
+        setVmStatus("ready");
       } catch (e) {
         console.warn("gagal ambil visi misi:", e);
+        setVmStatus("error");
       }
       try {
         const pSnap = await getDocs(collection(db!, "pengurus"));
@@ -229,8 +239,8 @@ export default function TentangKamiContent() {
       <Header />
       <div id="app">
         <main className="main">
-          <div className="page" style={{ paddingTop: 40 }}>
-            <section className="heading-module-scss-module__ZBj6zq__wrapper" data-display="inline">
+          <div className="page tt-page">
+            <section className="heading-module-scss-module__ZBj6zq__wrapper tt-hero" data-display="inline">
               <div className="container">
                 <div className="tagline-module-scss-module__R8CpfG__wrapper color-blue-3">
                   <div className="tagline-module-scss-module__R8CpfG__inner">
@@ -252,32 +262,66 @@ export default function TentangKamiContent() {
             </section>
 
             {/* ---------- VISI & MISI ---------- */}
-            <section id="visi-misi" className="tt-section">
+            <section id="visi-misi" className="tt-section" aria-labelledby="tt-visi-heading">
               <div className="container">
-                <div className="tt-card">
-                  <h2 className="tt-title">Visi</h2>
-                  {adaKonten && visi ? (
-                    <p className="tt-visi-text">{visi}</p>
-                  ) : (
-                    <p className="tt-empty">
-                      Visi periode ini sedang disusun. Nantikan pembaruan dari
-                      kami ya.
-                    </p>
-                  )}
-                  <h2 className="tt-title">Misi</h2>
-                  {misi.length ? (
-                    <ol className="tt-list">
-                      {misi.map((m, i) => (
-                        <li key={i}>{m}</li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <p className="tt-empty">
-                      Misi periode ini sedang disusun. Nantikan pembaruan dari
-                      kami ya.
-                    </p>
-                  )}
-                  <span className="tt-periode">Periode {PERIODE_AKTIF}</span>
+                <div className="tt-vm-grid">
+                  <div className="tt-visi-panel">
+                    <div className="tt-vm-top">
+                      <h2 id="tt-visi-heading" className="tt-vm-label">
+                        Visi
+                      </h2>
+                      <span className="tt-periode">Periode {PERIODE_AKTIF}</span>
+                    </div>
+                    {vmStatus === "loading" ? (
+                      <p className="tt-visi-empty" aria-busy="true">
+                        Memuat visi periode {PERIODE_AKTIF}...
+                      </p>
+                    ) : vmStatus === "error" ? (
+                      <p className="tt-visi-empty">
+                        Gagal memuat visi. Silakan muat ulang halaman.
+                      </p>
+                    ) : visi ? (
+                      <p className="tt-visi-text">{visi}</p>
+                    ) : (
+                      <p className="tt-visi-empty">
+                        Visi periode ini sedang disusun. Nantikan pembaruan dari
+                        kami ya.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="tt-misi-panel">
+                    <div className="tt-misi-head">
+                      <h2 className="tt-title">Misi</h2>
+                      {vmStatus === "ready" && misi.length > 0 && (
+                        <span className="tt-misi-count">{misi.length} poin</span>
+                      )}
+                    </div>
+                    {vmStatus === "loading" ? (
+                      <div className="tt-misi-skeleton" aria-busy="true" aria-label="Memuat misi">
+                        <span />
+                        <span />
+                        <span />
+                      </div>
+                    ) : vmStatus === "error" ? (
+                      <p className="tt-vm-err">
+                        Gagal memuat daftar misi. Silakan muat ulang halaman.
+                      </p>
+                    ) : misi.length ? (
+                      <ol className="tt-list">
+                        {misi.map((m, i) => (
+                          <li key={i}>
+                            <span className="tt-list-copy">{m}</span>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <p className="tt-empty">
+                        Misi periode ini sedang disusun. Nantikan pembaruan dari
+                        kami ya.
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
             </section>
