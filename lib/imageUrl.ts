@@ -1,3 +1,5 @@
+export const DEFAULT_AVATAR_URL = "/images/default-avatar.jpeg";
+
 // Normalisasi URL gambar biar siap dipakai sebagai <img src>.
 // Link share Google Drive (drive.google.com/file/d/.../view) sering diblokir
 // Google saat dirender lewat <img> di browser (anti-hotlink/cookie), padahal

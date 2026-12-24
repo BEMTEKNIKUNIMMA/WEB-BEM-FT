@@ -1,15 +1,16 @@
 import type { MetadataRoute } from "next";
+import { SITE_URL } from "@/lib/konfig";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: "https://www.bemftunimma.my.id",
+      url: SITE_URL,
       lastModified: new Date(),
       changeFrequency: "weekly",
       priority: 1,
     },
     {
-      url: "https://www.bemftunimma.my.id/tentang-kami",
+      url: `${SITE_URL}/tentang-kami`,
       lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.8,

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { SITE_URL } from "@/lib/konfig";
 import { PwaRegister } from "./components/PwaRegister";
 import "./globals.css";
 
@@ -11,11 +12,10 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://www.bemftunimma.my.id"),
+  metadataBase: new URL(SITE_URL),
   title: "BEM FT UNIMMA",
   description:
     "Website resmi BEM Fakultas Teknik UNIMMA: informasi kegiatan, program kerja, dan aspirasi mahasiswa Fakultas Teknik.",
-  alternates: { canonical: "https://www.bemftunimma.my.id" },
   icons: {
     icon: "/icon.png",
     shortcut: "/icon.png",
@@ -25,7 +25,6 @@ export const metadata: Metadata = {
     title: "BEM FT UNIMMA",
     description:
       "Website resmi BEM Fakultas Teknik UNIMMA: informasi kegiatan, program kerja, dan aspirasi mahasiswa Fakultas Teknik.",
-    url: "https://www.bemftunimma.my.id",
     siteName: "BEM FT UNIMMA",
     locale: "id_ID",
     images: [
@@ -64,10 +63,10 @@ export default function RootLayout({
               "@type": "Organization",
               name: "BEM FT UNIMMA",
               alternateName: "Badan Eksekutif Mahasiswa Fakultas Teknik UNIMMA",
-              url: "https://www.bemftunimma.my.id",
+              url: SITE_URL,
               logo: {
                 "@type": "ImageObject",
-                url: "https://www.bemftunimma.my.id/logo.png",
+                url: `${SITE_URL}/logo.png`,
                 width: 512,
                 height: 512,
               },
@@ -86,7 +85,7 @@ export default function RootLayout({
               "@context": "https://schema.org",
               "@type": "WebSite",
               name: "BEM FT UNIMMA",
-              url: "https://www.bemftunimma.my.id",
+              url: SITE_URL,
               inLanguage: "id-ID",
             }).replace(/</g, "\\u003c"),
           }}

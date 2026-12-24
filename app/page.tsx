@@ -1,3 +1,5 @@
+import type { Metadata } from "next";
+import { SITE_URL } from "@/lib/konfig";
 import HashScroll from "./components/HashScroll";
 import { LazyProkerCards } from "./components/LazySections";
 import Header from "./components/Header";
@@ -13,6 +15,27 @@ import RekrutmenHeading from "./components/RekrutmenHeading";
 import RekrutmenCards from "./components/RekrutmenCards";
 import Aspirasi from "./components/Aspirasi";
 import Footer from "./components/Footer";
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "BEM FT UNIMMA",
+    description:
+      "Website resmi BEM Fakultas Teknik UNIMMA: informasi kegiatan, program kerja, dan aspirasi mahasiswa Fakultas Teknik.",
+    url: "/",
+    siteName: "BEM FT UNIMMA",
+    locale: "id_ID",
+    images: [
+      {
+        url: "/logo.png",
+        width: 512,
+        height: 512,
+        alt: "Logo BEM FT UNIMMA",
+      },
+    ],
+    type: "website",
+  },
+};
 
 export default function Home() {
   return (
@@ -32,7 +55,7 @@ export default function Home() {
                     "@type": "ListItem",
                     position: 1,
                     name: "Beranda",
-                    item: "https://www.bemftunimma.my.id/",
+                    item: SITE_URL,
                   },
                 ],
               }).replace(/</g, "\\u003c"),

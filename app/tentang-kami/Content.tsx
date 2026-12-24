@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { imageUrlTampil } from "@/lib/imageUrl";
+import { DEFAULT_AVATAR_URL, imageUrlTampil } from "@/lib/imageUrl";
 import { PERIODE_AKTIF, PERIODE_DOC_ID } from "@/lib/konfig";
 import {
   bphRankDariJabatan,
@@ -28,30 +28,21 @@ const squiggle = (
   </svg>
 );
 
-function Inisial({ nama }: { nama: string }) {
-  return (
-    <span className="tt-inisial">
-      {nama
-        .split(" ")
-        .slice(0, 2)
-        .map((w) => w[0])
-        .join("")
-        .toUpperCase()}
-    </span>
-  );
-}
-
 function PersonFoto({ nama, url }: { nama: string; url: string }) {
   const [gagal, setGagal] = useState(false);
-  if (!url || gagal) return <Inisial nama={nama} />;
+  const src = !url || gagal ? DEFAULT_AVATAR_URL : imageUrlTampil(url);
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={imageUrlTampil(url)}
+      src={src}
       alt={nama}
+      width={104}
+      height={104}
       loading="lazy"
       referrerPolicy="no-referrer"
-      onError={() => setGagal(true)}
+      onError={() => {
+        if (!gagal && url) setGagal(true);
+      }}
     />
   );
 }
@@ -60,7 +51,7 @@ function PersonCard({ p }: { p: Pengurus }) {
   return (
     <div className="tt-person">
       <div className="tt-foto">
-        <PersonFoto nama={p.nama} url={p.foto_url} />
+        <PersonFoto key={p.foto_url || "default"} nama={p.nama} url={p.foto_url} />
       </div>
       <strong className="tt-nama">{p.nama}</strong>
       <span className="tt-jabatan">{p.jabatan}</span>

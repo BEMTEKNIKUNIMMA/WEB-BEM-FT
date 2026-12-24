@@ -1,4 +1,5 @@
 // Konfigurasi kecil yang dipakai beberapa tempat sekaligus.
+export const SITE_URL = "https://www.bemftunimma.my.id";
 export const PERIODE_AKTIF = "2026/2027";
 
 // Firestore TIDAK mengizinkan karakter "/" pada ID dokumen.

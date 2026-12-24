@@ -5,12 +5,22 @@ export const metadata: Metadata = {
   title: "Tentang Kami: BEM FT UNIMMA",
   description:
     "Visi, misi, dan struktur kepengurusan BEM Fakultas Teknik UNIMMA.",
-  alternates: { canonical: "https://www.bemftunimma.my.id/tentang-kami" },
+  alternates: { canonical: "/tentang-kami" },
   openGraph: {
     title: "Tentang Kami: BEM FT UNIMMA",
     description:
       "Visi, misi, dan struktur kepengurusan BEM Fakultas Teknik UNIMMA.",
-    url: "https://www.bemftunimma.my.id/tentang-kami",
+    url: "/tentang-kami",
+    siteName: "BEM FT UNIMMA",
+    locale: "id_ID",
+    images: [
+      {
+        url: "/logo.png",
+        width: 512,
+        height: 512,
+        alt: "Logo BEM FT UNIMMA",
+      },
+    ],
     type: "website",
   },
 };
