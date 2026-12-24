@@ -206,6 +206,7 @@ function markReady() {
 export default function ProkerCards() {
 // null = masih memuat; [] = memang belum ada proker tayang
 const [posts, setPosts] = useState<Post[] | null>(() => (db ? null : []));
+const [gagal, setGagal] = useState(false);
 const [expanded, setExpanded] = useState<string | null>(null);
 
 useLayoutEffect(() => {
@@ -217,6 +218,7 @@ useEffect(() => {
   // ponytail: collection kecil → ambil semua, sort + filter "draft" client-side.
   getDocs(collection(db, "proker"))
     .then((snap) => {
+      setGagal(false);
       setPosts(
         snap.docs
           .filter((d) => d.data().status !== "draft")
@@ -241,11 +243,23 @@ useEffect(() => {
     })
     .catch((e) => {
       console.warn("gagal ambil proker dari Firestore:", e);
+      setGagal(true);
       setPosts([]);
     });
 }, []);
 
   if (posts === null) return <div className="sec-ph-inner" aria-hidden />; // masih memuat
+
+  if (gagal)
+    return (
+      <div className="pb-24 sm:pb-32">
+        <div className="mx-auto max-w-2xl px-6">
+          <p className="adm-err" style={{ textAlign: "center", margin: 0 }}>
+            Gagal memuat daftar program kerja. Silakan muat ulang halaman.
+          </p>
+        </div>
+      </div>
+    );
 
   if (posts.length === 0)
     return (

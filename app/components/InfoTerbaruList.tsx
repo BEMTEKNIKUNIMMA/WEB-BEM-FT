@@ -33,6 +33,7 @@ function markReady() {
 
 export default function InfoTerbaruList() {
   const [items, setItems] = useState<Info[] | null>(() => (db ? null : []));
+  const [gagal, setGagal] = useState(false);
 
   useLayoutEffect(() => {
     if (items !== null) markReady();
@@ -42,6 +43,7 @@ export default function InfoTerbaruList() {
     if (!db) return;
     getDocs(collection(db, "info"))
       .then((snap) => {
+        setGagal(false);
         setItems(
           snap.docs
             .filter((d) => d.data().status !== "draft")
@@ -72,12 +74,34 @@ export default function InfoTerbaruList() {
       })
       .catch((e) => {
         console.warn("gagal ambil info:", e);
+        setGagal(true);
         setItems([]);
       });
   }, []);
 
   if (items === null) return <div className="sec-ph-inner" aria-hidden />;
-  if (!items.length) return null; // belum ada info → konten section sembunyi rapi
+  if (gagal) {
+    return (
+      <div className="info-card">
+        <div className="info-row">
+          <p className="adm-err" style={{ margin: 0 }}>
+            Gagal memuat info terbaru. Silakan muat ulang halaman.
+          </p>
+        </div>
+      </div>
+    );
+  }
+  if (!items.length) {
+    return (
+      <div className="info-card">
+        <div className="info-row">
+          <p className="adm-note" style={{ margin: 0 }}>
+            Belum ada info terbaru saat ini. Pantau terus pembaruan kegiatan BEM FT di halaman ini dan media sosial kami.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="info-card">

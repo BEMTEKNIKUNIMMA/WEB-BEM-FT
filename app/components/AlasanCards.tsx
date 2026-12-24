@@ -14,7 +14,7 @@ export default function AlasanCards() {
                     </div>
                     <div className="featurecards-module-scss-module__x7M58W__copy">
                       <div className="font-medium">
-                        <p>Mengasah kepemimpinan dan kemampuan manajemen secara langsung, sejak masih menjadi mahasiswa.</p>
+                        <p>Mengasah kepemimpinan dan kemampuan manajemen secara langsung selama masa kuliah.</p>
                       </div>
                     </div>
                   </div>
@@ -59,7 +59,7 @@ export default function AlasanCards() {
                     </div>
                     <div className="featurecards-module-scss-module__x7M58W__copy">
                       <div className="font-medium">
-                        <p>Rangkaian rapat kerja, kaderisasi, dan kegiatan sosial yang berjalan sepanjang periode kepengurusan.</p>
+                        <p>Terlibat langsung dalam rapat kerja, kaderisasi, dan kegiatan sosial sepanjang periode kepengurusan.</p>
                       </div>
                     </div>
                   </div>

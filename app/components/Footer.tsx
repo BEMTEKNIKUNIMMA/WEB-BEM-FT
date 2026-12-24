@@ -23,7 +23,8 @@ export default function Footer() {
               </svg></div>
             <div className="footer-module-scss-module__Wscpia__main">
               <div className="footer-module-scss-module__Wscpia__logo" style={{ marginBottom: '12px' }}><Image src="/logo.png" alt="Logo BEM FT" width={447} height={559} /><span className="logo-text">BEM FT</span></div>
-              <p style={{ color: '#5F5F69', fontSize: '14px', lineHeight: '1.5', maxWidth: '240px' }}>Satu Suara, Satu Gerak, Bersama Fakultas Teknik</p>
+              <p style={{ color: '#5F5F69', fontSize: '14px', lineHeight: '1.5', maxWidth: '260px' }}>Satu Suara, Satu Gerak, Bersama Fakultas Teknik</p>
+              <p style={{ color: '#5F5F69', fontSize: '13px', lineHeight: '1.5', maxWidth: '260px', marginTop: '8px' }}>Badan Eksekutif Mahasiswa Fakultas Teknik, Universitas Muhammadiyah Magelang</p>
             </div>
             <div className="footer-module-scss-module__Wscpia__nav">
               <div><strong className="color-blue-3">Tentang</strong>
@@ -42,7 +43,6 @@ export default function Footer() {
               <div><strong className="color-pink-3">Kontak</strong>
                 <ul>
                   <li><a href="https://www.instagram.com/bemft.unimma/" target="_blank" rel="noopener noreferrer">Instagram</a></li>
-                  <li><a href={WA_LINK} target="_blank" rel="noopener noreferrer">WhatsApp</a></li>
                   <li><a href="https://www.tiktok.com/@bemft.unimma" target="_blank" rel="noopener noreferrer">TikTok</a></li>
                   <li><a href="https://www.youtube.com/@bemftunimma7905" target="_blank" rel="noopener noreferrer">YouTube</a></li>
                 </ul>
@@ -61,7 +61,7 @@ export default function Footer() {
           </div>
           <div className="footer-module-scss-module__Wscpia__bottom">
             <div className="footer-module-scss-module__Wscpia__copyrights">
-               <p>© 2026 BEM FT UNIMMA. All rights reserved.</p>
+               <p>© 2026 BEM FT UNIMMA. Hak cipta dilindungi.</p>
             </div>
             <div className="footer-module-scss-module__Wscpia__legals" aria-hidden="true" />
             <div className="footer-module-scss-module__Wscpia__socials">

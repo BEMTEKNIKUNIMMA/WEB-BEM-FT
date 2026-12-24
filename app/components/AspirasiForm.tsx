@@ -9,6 +9,7 @@ export default function AspirasiForm() {
   const [prodi, setProdi] = useState("");
   const [pesan, setPesan] = useState("");
   const [status, setStatus] = useState<"idle" | "busy" | "ok" | "err">("idle");
+  const [errMsg, setErrMsg] = useState("");
 
   // No Firestore read here: the form IS the content, so the fixed placeholder
   // height is released as soon as it renders (layout effect → before paint).
@@ -20,8 +21,17 @@ export default function AspirasiForm() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!db) return setStatus("err");
-    if (pesan.trim().length < 5) return setStatus("err");
+    setErrMsg("");
+    if (!db) {
+      setStatus("err");
+      setErrMsg("Layanan aspirasi sedang tidak tersedia. Silakan coba lagi nanti.");
+      return;
+    }
+    if (pesan.trim().length < 5) {
+      setStatus("err");
+      setErrMsg("Pesan aspirasi minimal 5 karakter.");
+      return;
+    }
     setStatus("busy");
     try {
       await addDoc(collection(db, "aspirasi"), {
@@ -35,6 +45,7 @@ export default function AspirasiForm() {
     } catch (err) {
       console.warn("kirim aspirasi gagal:", err);
       setStatus("err");
+      setErrMsg("Gagal mengirim aspirasi. Periksa koneksi internet lalu coba lagi.");
     }
   }
 
@@ -42,6 +53,7 @@ export default function AspirasiForm() {
     setNama("");
     setProdi("");
     setPesan("");
+    setErrMsg("");
     setStatus("idle");
   }
 
@@ -54,10 +66,10 @@ export default function AspirasiForm() {
               <path stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.5l5 5 10-11" />
             </svg>
           </div>
-          <h3>Aspirasi terkirim!</h3>
+          <h3>Aspirasi terkirim</h3>
           <p>
-            Makasih udah peduli sama Fakultas Teknik 🌱 Pengurus BEM FT bakal
-            baca tiap masukan, satu per satu.
+            Terima kasih sudah peduli dengan Fakultas Teknik. Pengurus BEM FT akan
+            membaca dan menindaklanjuti setiap masukan yang masuk.
           </p>
           <button className="asp-ghost" onClick={kirimLagi}>
             Kirim aspirasi lain
@@ -91,14 +103,14 @@ export default function AspirasiForm() {
             </label>
           </div>
           <label className="asp-full">
-            Aspirasi kamu
+            Aspirasi
             <textarea
               className="adm-in"
               required
               minLength={5}
               maxLength={1000}
               rows={5}
-              placeholder="Ceritain aja: fasilitas, akademik, kegiatan, apa pun."
+              placeholder="Tuliskan masukan terkait fasilitas, akademik, kegiatan, atau hal lainnya."
               value={pesan}
               onChange={(e) => setPesan(e.target.value)}
             />
@@ -106,7 +118,7 @@ export default function AspirasiForm() {
           </label>
           {status === "err" && (
             <p className="adm-err">
-              Gagal mengirim. Pastikan pesan minimal 5 karakter.
+              {errMsg || "Gagal mengirim aspirasi. Silakan coba lagi."}
             </p>
           )}
           <div className="button-module-scss-module__REpPyW__wrapper primary asp-submit">

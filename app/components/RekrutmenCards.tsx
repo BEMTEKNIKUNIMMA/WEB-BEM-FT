@@ -14,7 +14,7 @@ export default function RekrutmenCards() {
                     </div>
                     <div className="featurecards-module-scss-module__x7M58W__copy">
                       <div className="font-medium">
-                        <p className="p1">Saat ini BEM FT belum membuka rekrutmen. Pantau terus media sosial kami agar tidak ketinggalan informasi open recruitment periode berikutnya.</p>
+                        <p className="p1">Saat ini BEM FT belum membuka pendaftaran pengurus baru. Jadwal dan alur pendaftaran periode berikutnya akan diumumkan secara resmi.</p>
 
                       </div>
                     </div>
@@ -30,7 +30,7 @@ export default function RekrutmenCards() {
                     </div>
                     <div className="featurecards-module-scss-module__x7M58W__copy">
                       <div className="font-medium">
-                        <p>Ikuti media sosial kami untuk mendapatkan informasi terbaru seputar open recruitment, kegiatan, dan kesempatan berkontribusi bersama BEM FT UNIMMA.</p>
+                        <p>Ikuti kanal resmi BEM FT untuk mendapatkan kabar terbaru seputar pendaftaran, program kerja, dan agenda mahasiswa Fakultas Teknik.</p>
                       </div>
                     </div>
                   </div>

@@ -14,7 +14,7 @@ export default function AlasanHeading() {
               <div className="heading-module-scss-module__ZBj6zq__heading">
                 <h2 className="color-blue-1">Kenapa <strong>Gabung BEM FT<span className="underline"><svg className="underline-squiggle stroke-pink-3" xmlns="http://www.w3.org/2000/svg" width="158" height="18" fill="none" viewBox="0 0 158 18" preserveAspectRatio="none">
                         <path stroke="#353241" strokeWidth="25" d="M1 15c4.603-1.68 15.483-6.046 22.178-10.077C31.548-.115 34.895 15 41.172 15S53.307.389 63.35 3.412c9.743 2.933 8.632 17.127 26.208 6.547C107.133-.621 115.352 25.164 156 3.412" />
-                      </svg></span></strong>
+                      </svg></span></strong>?
                 </h2>
               </div>
             </div>
