@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ChevronDown } from "lucide-react";
 import {
   collection,
   deleteDoc,
@@ -11,6 +12,10 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { ekstrakNamaAnggotaAktif, syncPicAnggotaNames } from "@/lib/kanban";
+import {
+  ConfirmHapusModal,
+  type ConfirmHapusTarget,
+} from "@/app/components/ConfirmHapusModal";
 
 type Anggota = {
   email: string;
@@ -28,6 +33,14 @@ export function AnggotaPanel() {
   const [editId, setEditId] = useState("");
   const [err, setErr] = useState("");
   const [info, setInfo] = useState("");
+  const [imporOpen, setImporOpen] = useState(false);
+  const [imporText, setImporText] = useState("");
+  const [imporBusy, setImporBusy] = useState(false);
+  const [imporErr, setImporErr] = useState("");
+  const [imporInfo, setImporInfo] = useState("");
+  const imporBusyRef = useRef(false);
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmHapusTarget | null>(null);
+  const [deletingEmail, setDeletingEmail] = useState<string | null>(null);
 
   useEffect(
     () =>
@@ -79,49 +92,91 @@ export function AnggotaPanel() {
     }
   }
 
-  async function hapus(email: string) {
-    if (!confirm(`Hapus anggota ${email}?`)) return;
-    try {
-      await deleteDoc(doc(db!, "anggota", email));
-    } catch {
-      setErr("Gagal hapus: cek rules.");
-    }
+  function hapus(r: Anggota) {
+    if (deletingEmail) return;
+    const labelItem = r.nama ? `${r.nama} (${r.email})` : r.email;
+    setConfirmTarget({
+      title: "Hapus anggota?",
+      description: `Anggota "${labelItem}" akan dihapus dari daftar.`,
+      confirmLabel: "Hapus",
+      onConfirm: async () => {
+        setDeletingEmail(r.email);
+        setErr("");
+        try {
+          await deleteDoc(doc(db!, "anggota", r.email));
+          if (editId === r.email) {
+            setEditId("");
+            setF({ ...empty });
+          }
+        } catch {
+          setErr("Gagal hapus: cek rules.");
+        } finally {
+          setDeletingEmail(null);
+        }
+      },
+    });
   }
 
-  /**导入 massal: 1 baris = email,nama,jabatan,departemen (2 kolom terakhir opsional) */
-  async function impor(text: string) {
-    const baris = text
+  /** Impor massal: 1 baris = email,nama,jabatan,departemen (2 kolom terakhir opsional) */
+  async function impor() {
+    if (imporBusyRef.current) return;
+    setImporErr("");
+    setImporInfo("");
+    const baris = imporText
       .split("\n")
       .map((l) => l.trim())
       .filter(Boolean);
-    const existing = new Set(rows.map((r) => r.email));
-    let ok = 0;
-    for (const l of baris) {
-      const [em = "", nama = "", jabatan = "", departemen = ""] = l
-        .split(/[,;\t]/)
-        .map((c) => c.trim());
-      const email = em.toLowerCase();
-      if (!email.includes("@") || !nama) continue;
-      try {
-        await setDoc(
-          doc(db!, "anggota", email),
-          {
-            email,
-            nama,
-            jabatan,
-            departemen,
-            aktif: true,
-            ...(existing.has(email) ? {} : { createdAt: serverTimestamp() }),
-          },
-          { merge: true },
-        );
-        existing.add(email);
-        ok++;
-      } catch {
-        /* lewati yang gagal */
-      }
+    if (!baris.length) {
+      setImporErr("Tempel minimal 1 baris data anggota terlebih dahulu.");
+      return;
     }
-    setInfo(`${ok} anggota tersimpan dari impor ✓`);
+
+    imporBusyRef.current = true;
+    setImporBusy(true);
+    try {
+      const existing = new Set(rows.map((r) => r.email));
+      let ok = 0;
+      let dilewati = 0;
+      for (const l of baris) {
+        const [em = "", nama = "", jabatan = "", departemen = ""] = l
+          .split(/[,;\t]/)
+          .map((c) => c.trim());
+        const email = em.toLowerCase();
+        if (!email.includes("@") || !nama) {
+          dilewati++;
+          continue;
+        }
+        try {
+          await setDoc(
+            doc(db!, "anggota", email),
+            {
+              email,
+              nama,
+              jabatan,
+              departemen,
+              aktif: true,
+              ...(existing.has(email) ? {} : { createdAt: serverTimestamp() }),
+            },
+            { merge: true },
+          );
+          existing.add(email);
+          ok++;
+        } catch {
+          dilewati++;
+        }
+      }
+      if (ok > 0) {
+        setImporText("");
+        setImporInfo(
+          `${ok} anggota tersimpan dari impor ✓${dilewati > 0 ? ` (${dilewati} baris dilewati)` : ""}`,
+        );
+      } else {
+        setImporErr("Tidak ada baris valid yang berhasil diimpor. Periksa format email,nama.");
+      }
+    } finally {
+      imporBusyRef.current = false;
+      setImporBusy(false);
+    }
   }
 
   return (
@@ -204,30 +259,53 @@ export function AnggotaPanel() {
         </form>
       </div>
 
-      <details className="adm-card adm-import">
-        <summary className="adm-cardtitle" style={{ cursor: "pointer" }}>
-          Impor massal (50 anggota)
-        </summary>
-        <p className="adm-cardsubtitle" style={{ padding: "12px 0 0" }}>
-          Satu baris = <code>email,nama,jabatan,departemen</code> (2 terakhir
-          boleh kosong). Tempel dari Excel lalu simpan.
-        </p>
-        <div style={{ padding: "12px 0 0", display: "flex", flexDirection: "column", gap: 12 }}>
-          <textarea id="impor-anggota" className="adm-in" rows={8} placeholder="aldo@student.unimma.ac.id,Aldo Pratama,Staff Humas,Humas" />
-          <div>
-            <button
-              className="adm-btn ghost"
-              onClick={() => {
-                const t = (document.getElementById("impor-anggota") as HTMLTextAreaElement)
-                  ?.value;
-                if (t) impor(t);
+      <div className="adm-card adm-import-card">
+        <button
+          type="button"
+          className="adm-import-toggle"
+          aria-expanded={imporOpen}
+          onClick={() => setImporOpen((v) => !v)}
+        >
+          <span className="adm-cardtitle">Impor massal (50 anggota)</span>
+          <ChevronDown
+            size={18}
+            className={`adm-import-chev ${imporOpen ? "is-open" : ""}`}
+            aria-hidden="true"
+          />
+        </button>
+        {imporOpen && (
+          <div className="adm-import-body">
+            <p className="adm-cardsubtitle">
+              Satu baris = <code>email,nama,jabatan,departemen</code> (2 terakhir
+              boleh kosong). Tempel dari Excel lalu simpan.
+            </p>
+            <textarea
+              id="impor-anggota"
+              className="adm-in"
+              rows={8}
+              disabled={imporBusy}
+              placeholder="aldo@student.unimma.ac.id,Aldo Pratama,Staff Humas,Humas"
+              value={imporText}
+              onChange={(e) => {
+                setImporText(e.target.value);
+                if (imporErr) setImporErr("");
               }}
-            >
-              Proses impor
-            </button>
+            />
+            {imporErr && <p className="adm-err">{imporErr}</p>}
+            {imporInfo && <p className="adm-note">{imporInfo}</p>}
+            <div className="adm-row">
+              <button
+                type="button"
+                className="adm-btn ghost"
+                disabled={imporBusy}
+                onClick={() => void impor()}
+              >
+                {imporBusy ? "Mengimpor…" : "Proses impor"}
+              </button>
+            </div>
           </div>
-        </div>
-      </details>
+        )}
+      </div>
 
       <div className="adm-list">
         {rows.map((r) => (
@@ -252,8 +330,10 @@ export function AnggotaPanel() {
                 Edit
               </button>
               <button
+                type="button"
                 className="adm-btn small danger"
-                onClick={() => hapus(r.email)}
+                disabled={!!confirmTarget || deletingEmail === r.email}
+                onClick={() => hapus(r)}
               >
                 Hapus
               </button>
@@ -264,6 +344,10 @@ export function AnggotaPanel() {
           <p className="adm-note">Belum ada anggota: tambah manual atau impor massal.</p>
         )}
       </div>
+      <ConfirmHapusModal
+        target={confirmTarget}
+        onClose={() => setConfirmTarget(null)}
+      />
     </>
   );
 }

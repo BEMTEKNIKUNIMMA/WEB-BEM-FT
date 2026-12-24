@@ -28,6 +28,11 @@ import {
   type AbsenRecord,
 } from "@/lib/absen";
 import { FotoBuktiModal, type FotoBuktiPreview } from "@/app/components/FotoBuktiModal";
+import {
+  ConfirmHapusModal,
+  type ConfirmHapusTarget,
+} from "@/app/components/ConfirmHapusModal";
+import { DateTimeIndo } from "./DateTimeIndo";
 
 type Anggota = { email: string; nama: string; createdAt?: Timestamp | null };
 
@@ -54,9 +59,12 @@ export function AbsensiPanel() {
   const [pilih, setPilih] = useState("");
   const [errs, setErrs] = useState("");
   const [fotoModal, setFotoModal] = useState<FotoBuktiPreview | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmHapusTarget | null>(null);
+  const [deletingSesiId, setDeletingSesiId] = useState<string | null>(null);
 
   const [sJudul, setSJudul] = useState("");
   const [sWaktu, setSWaktu] = useState("");
+  const [formErr, setFormErr] = useState("");
   const [sekarang, setSekarang] = useState(() => new Date());
   const syncingAlphaRef = useRef<Set<string>>(new Set());
 
@@ -273,7 +281,15 @@ export function AbsensiPanel() {
 
   async function tambahSesiManual(e: FormEvent) {
     e.preventDefault();
-    if (!sJudul.trim() || !sWaktu) return;
+    setFormErr("");
+    if (!sJudul.trim()) {
+      setFormErr("Isi judul sesi absen terlebih dahulu.");
+      return;
+    }
+    if (!sWaktu) {
+      setFormErr("Pilih tanggal & jam mulai sesi terlebih dahulu.");
+      return;
+    }
     try {
       await addDoc(collection(db!, "sesi"), {
         judul: sJudul.trim(),
@@ -283,7 +299,7 @@ export function AbsensiPanel() {
       setSJudul("");
       setSWaktu("");
     } catch {
-      setErrs("Gagal tambah sesi.");
+      setFormErr("Gagal tambah sesi.");
     }
   }
 
@@ -321,15 +337,25 @@ export function AbsensiPanel() {
     }
   }
 
-  async function hapusSesi(s: Sesi) {
-    if (
-      !confirm(
-        `Hapus sesi "${s.judul}"? Data absennya tetap tersimpan di arsip.`,
-      )
-    )
-      return;
-    await deleteDoc(doc(db!, "sesi", s.id));
-    if (pilih === s.id) setPilih("");
+  function hapusSesi(s: Sesi) {
+    if (deletingSesiId) return;
+    setConfirmTarget({
+      title: "Hapus sesi absen?",
+      description: `Sesi "${s.judul}" akan dihapus. Data absennya tetap tersimpan di arsip.`,
+      confirmLabel: "Hapus",
+      onConfirm: async () => {
+        setDeletingSesiId(s.id);
+        setErrs("");
+        try {
+          await deleteDoc(doc(db!, "sesi", s.id));
+          if (pilih === s.id) setPilih("");
+        } catch {
+          setErrs("Gagal menghapus sesi.");
+        } finally {
+          setDeletingSesiId(null);
+        }
+      },
+    });
   }
 
   async function setAbsen(
@@ -568,25 +594,33 @@ export function AbsensiPanel() {
           bisa dibuka manual oleh admin).
         </p>
         <div className="adm-grid">
-          <label>
-            Judul sesi sekali jalan
+          <div className="adm-field">
+            <label htmlFor="absen-judul">Judul sesi sekali jalan</label>
             <input
+              id="absen-judul"
               className="adm-in"
               value={sJudul}
               placeholder="Kerja Bakti"
-              onChange={(e) => setSJudul(e.target.value)}
+              onChange={(e) => {
+                setSJudul(e.target.value);
+                if (formErr) setFormErr("");
+              }}
             />
-          </label>
-          <label>
-            Mulai
-            <input
-              className="adm-in"
-              type="datetime-local"
+          </div>
+          <div className="adm-field">
+            <label htmlFor="absen-mulai">Mulai (WIB · 24 jam)</label>
+            <DateTimeIndo
+              id="absen-mulai"
               value={sWaktu}
-              onChange={(e) => setSWaktu(e.target.value)}
+              onChange={(v) => {
+                setSWaktu(v);
+                if (formErr) setFormErr("");
+              }}
+              placeholder="Pilih tanggal & jam mulai"
             />
-          </label>
+          </div>
         </div>
+        {formErr && <p className="adm-err" style={{ margin: 0 }}>{formErr}</p>}
         <div className="adm-row">
           <button className="adm-btn" type="submit">
             + Sesi manual
@@ -629,6 +663,7 @@ export function AbsensiPanel() {
                 </button>
                 <button
                   className="adm-btn small danger"
+                  disabled={!!confirmTarget || deletingSesiId === s.id}
                   onClick={() => hapusSesi(s)}
                   aria-label="Hapus sesi"
                 >
@@ -766,6 +801,7 @@ export function AbsensiPanel() {
                   </button>
                   <button
                     className="adm-btn small danger"
+                    disabled={!!confirmTarget || deletingSesiId === s.id}
                     onClick={() => hapusSesi(s)}
                     aria-label="Hapus sesi"
                   >
@@ -781,6 +817,10 @@ export function AbsensiPanel() {
         </div>
       </div>
       <FotoBuktiModal preview={fotoModal} onClose={() => setFotoModal(null)} />
+      <ConfirmHapusModal
+        target={confirmTarget}
+        onClose={() => setConfirmTarget(null)}
+      />
     </>
   );
 }

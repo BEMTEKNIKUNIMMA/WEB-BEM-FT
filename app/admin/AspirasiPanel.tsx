@@ -11,6 +11,10 @@ import {
   deleteDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import {
+  ConfirmHapusModal,
+  type ConfirmHapusTarget,
+} from "@/app/components/ConfirmHapusModal";
 
 interface AspirasiData {
   id: string;
@@ -25,6 +29,8 @@ export function AspirasiPanel() {
   const [items, setItems] = useState<AspirasiData[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmHapusTarget | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!db) return;
@@ -54,13 +60,26 @@ export function AspirasiPanel() {
     }
   }
 
-  async function hapus(id: string) {
-    if (!db || !confirm("Hapus aspirasi ini?")) return;
-    try {
-      await deleteDoc(doc(db, "aspirasi", id));
-    } catch {
-      alert("Gagal menghapus");
-    }
+  function hapus(it: AspirasiData) {
+    if (!db || deletingId) return;
+    const database = db;
+    const pengirim = it.nama || "Anonim";
+    setConfirmTarget({
+      title: "Hapus aspirasi?",
+      description: `Aspirasi dari "${pengirim}"${it.prodi ? ` (${it.prodi})` : ""} akan dihapus permanen.`,
+      confirmLabel: "Hapus",
+      onConfirm: async () => {
+        setDeletingId(it.id);
+        setErr("");
+        try {
+          await deleteDoc(doc(database, "aspirasi", it.id));
+        } catch {
+          setErr("Gagal menghapus aspirasi.");
+        } finally {
+          setDeletingId(null);
+        }
+      },
+    });
   }
 
   if (loading) return <p className="adm-note">Memuat aspirasi...</p>;
@@ -120,7 +139,14 @@ export function AspirasiPanel() {
                     </select>
                   </td>
                   <td style={{ width: "64px", textAlign: "center", padding: "12px 12px" }}>
-                    <button className="adm-btn small danger" onClick={() => hapus(it.id)} style={{ padding: "4px 10px" }}>
+                    <button
+                      type="button"
+                      className="adm-btn small danger"
+                      disabled={!!confirmTarget || deletingId === it.id}
+                      onClick={() => hapus(it)}
+                      aria-label={`Hapus aspirasi dari ${it.nama || "Anonim"}`}
+                      style={{ padding: "4px 10px" }}
+                    >
                       ✕
                     </button>
                   </td>
@@ -130,6 +156,10 @@ export function AspirasiPanel() {
           </tbody>
         </table>
       </div>
+      <ConfirmHapusModal
+        target={confirmTarget}
+        onClose={() => setConfirmTarget(null)}
+      />
     </div>
   );
 }

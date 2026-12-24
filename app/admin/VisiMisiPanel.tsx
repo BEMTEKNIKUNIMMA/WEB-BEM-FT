@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { PERIODE_AKTIF, docIdPeriode } from "@/lib/konfig";
@@ -94,7 +95,7 @@ export function VisiMisiPanel() {
           Misi (setiap baris = satu poin)
         </span>
         {misi.map((m, i) => (
-          <div key={i} className="adm-row" style={{ width: "100%" }}>
+          <div key={i} className="adm-misi-row">
             <input
               className="adm-in"
               value={m}
@@ -103,11 +104,12 @@ export function VisiMisiPanel() {
             />
             <button
               type="button"
-              className="adm-btn small danger"
+              className="adm-btn danger adm-misi-del"
               disabled={misi.length === 1}
+              aria-label={`Hapus poin misi ${i + 1}`}
               onClick={() => setMisi((p) => p.filter((_, idx) => idx !== i))}
             >
-              ✕
+              <X size={16} aria-hidden="true" />
             </button>
           </div>
         ))}

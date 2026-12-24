@@ -13,6 +13,11 @@ import {
 import { db } from "@/lib/firebase";
 import { imageUrlTampil } from "@/lib/imageUrl";
 import { uploadFotoAdmin } from "@/lib/uploadFoto";
+import { DateTimeIndo } from "./DateTimeIndo";
+import {
+  ConfirmHapusModal,
+  type ConfirmHapusTarget,
+} from "@/app/components/ConfirmHapusModal";
 
 const toLocal = (d: Date) => {
   const p = (n: number) => String(n).padStart(2, "0");
@@ -63,6 +68,8 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
   const previewUrlsRef = useRef<string[]>([...EMPTY_SLOTS]);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmHapusTarget | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     const urlsRef = previewUrlsRef;
@@ -118,8 +125,15 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
   }
 
   function clearSlot(idx: number) {
-    setGambarSlots((prev) => prev.map((item, i) => (i === idx ? "" : item)));
-    setSlotFile(idx, null);
+    setConfirmTarget({
+      title: `Hapus Foto ${idx + 1}?`,
+      description: `Foto ${idx + 1}${idx === 0 ? " (Utama)" : ""} akan dihapus dari galeri ${label} ini.`,
+      confirmLabel: "Hapus",
+      onConfirm: () => {
+        setGambarSlots((prev) => prev.map((item, i) => (i === idx ? "" : item)));
+        setSlotFile(idx, null);
+      },
+    });
   }
 
   function edit(r: Row) {
@@ -198,13 +212,32 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
     }
   }
 
-  async function hapus(r: Row) {
-    if (!confirm(`Hapus ${label} "${(r.d.judul as string) ?? r.id}"?`)) return;
-    try {
-      await deleteDoc(doc(db!, koleksi, r.id));
-    } catch {
-      setErr("Gagal hapus: kemungkinan rules Firestore belum di-Publish ulang.");
-    }
+  function hapus(r: Row) {
+    if (deletingId) return;
+    const judulItem = ((r.d.judul as string) ?? "").trim() || r.id;
+    setConfirmTarget({
+      title: `Hapus ${label}?`,
+      description: `${label === "proker" ? "Proker" : "Info"} "${judulItem}" akan dihapus permanen.`,
+      confirmLabel: "Hapus",
+      onConfirm: async () => {
+        setDeletingId(r.id);
+        setErr("");
+        try {
+          await deleteDoc(doc(db!, koleksi, r.id));
+          if (f.id === r.id) {
+            setF(emptyForm);
+            setFile(null);
+            setGambarSlots([...EMPTY_SLOTS]);
+            setFileSlots([...EMPTY_FILES]);
+            resetAllPreviews();
+          }
+        } catch {
+          setErr("Gagal hapus: kemungkinan rules Firestore belum di-Publish ulang.");
+        } finally {
+          setDeletingId(null);
+        }
+      },
+    });
   }
 
   const ts = (f.tanggal ? new Date(f.tanggal) : null) as Date | null;
@@ -253,15 +286,15 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
               <option>{koleksi === "proker" ? "selesai" : "arsip"}</option>
             </select>
           </label>
-          <label>
-            Tanggal
-            <input
-              className="adm-in"
-              type="datetime-local"
+          <div className="adm-field">
+            <label htmlFor="koleksi-tanggal">Tanggal (WIB · 24 jam)</label>
+            <DateTimeIndo
+              id="koleksi-tanggal"
               value={f.tanggal}
-              onChange={(e) => set("tanggal", e.target.value)}
+              onChange={(v) => set("tanggal", v)}
+              placeholder="Pilih tanggal & jam"
             />
-          </label>
+          </div>
         </div>
         <label>
           Deskripsi
@@ -412,7 +445,9 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
                   Edit
                 </button>
                 <button
+                  type="button"
                   className="adm-btn small danger"
+                  disabled={!!confirmTarget || deletingId === r.id}
                   onClick={() => hapus(r)}
                 >
                   Hapus
@@ -423,6 +458,10 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
         })}
         {!rows.length && <p className="adm-note">Belum ada {label}.</p>}
       </div>
+      <ConfirmHapusModal
+        target={confirmTarget}
+        onClose={() => setConfirmTarget(null)}
+      />
     </>
   );
 }

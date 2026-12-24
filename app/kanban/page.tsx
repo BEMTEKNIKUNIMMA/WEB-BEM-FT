@@ -39,16 +39,23 @@ import {
 import { db } from "@/lib/firebase";
 import { auth } from "@/lib/firebase-auth";
 import { imageUrlTampil } from "@/lib/imageUrl";
+import {
+  ConfirmHapusModal,
+  type ConfirmHapusTarget,
+} from "@/app/components/ConfirmHapusModal";
 import { PERIODE_AKTIF } from "@/lib/konfig";
 import {
   DEFAULT_KANBAN_SIE,
   KANBAN_COLUMNS,
   gabungNamaPic,
+  idBoardTertua,
   localDateIso,
   normalisasiSieKoor,
   normalisasiSieMembers,
   sieColor,
   statusDeadlineTask,
+  tugasMilikBoard,
+  urutkanBoardTerbaru,
   type DeadlineStatus,
   type KanbanBoard,
   type KanbanStatus,
@@ -274,6 +281,8 @@ export default function KanbanPage() {
   });
   const [busy, setBusy] = useState(false);
   const [formErr, setFormErr] = useState("");
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmHapusTarget | null>(null);
+  const [deletingTaskId, setDeletingTaskId] = useState<string | null>(null);
 
   const [dragId, setDragId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<KanbanStatus | null>(null);
@@ -305,8 +314,8 @@ export default function KanbanPage() {
       collection(db, "kanban_boards"),
       (snap) => {
         const boardPics: string[] = [];
-        const list: KanbanBoard[] = snap.docs
-          .map((d) => {
+        const list: KanbanBoard[] = urutkanBoardTerbaru(
+          snap.docs.map((d) => {
             const data = d.data();
             const rawSie = Array.isArray(data.sieList)
               ? (data.sieList as unknown[]).filter(
@@ -328,9 +337,14 @@ export default function KanbanPage() {
               aktif: data.aktif !== false,
               createdAt: (data.createdAt as Timestamp | undefined) ?? null,
             };
-          })
-          .sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0));
+          }),
+        );
         setBoards(list);
+        setSelectedBoardId((prev) => {
+          if (prev && list.some((b) => b.id === prev)) return prev;
+          const firstActive = list.find((b) => b.aktif) ?? list[0];
+          return firstActive?.id ?? "";
+        });
         setBoardPicNames(boardPics);
         setBoardsLoaded(true);
       },
@@ -428,13 +442,13 @@ export default function KanbanPage() {
   }, [metaPicNames, boardPicNames, pengurusNames]);
 
   useEffect(() => {
-    if (!formOpen || fotoLihat || dokLihat) return;
+    if (!formOpen || fotoLihat || dokLihat || confirmTarget) return;
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") setFormOpen(false);
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [formOpen, fotoLihat, dokLihat]);
+  }, [formOpen, fotoLihat, dokLihat, confirmTarget]);
 
   useEffect(() => {
     if (!fotoLihat && !dokLihat) return;
@@ -535,15 +549,13 @@ export default function KanbanPage() {
     } catch {}
   }, [boardsLoaded, activeBoard.id]);
 
+  const oldestBoardId = useMemo(() => idBoardTertua(boards), [boards]);
+
   const boardTasks = useMemo(() => {
-    if (activeBoard.id === "_default") return tasks;
-    const isPrimary = visibleBoards[0]?.id === activeBoard.id;
-    return tasks.filter(
-      (t) =>
-        t.boardId === activeBoard.id ||
-        (isPrimary && (!t.boardId || t.boardId === "_default")),
+    return tasks.filter((t) =>
+      tugasMilikBoard(t.boardId, activeBoard.id, oldestBoardId),
     );
-  }, [tasks, activeBoard.id, visibleBoards]);
+  }, [tasks, activeBoard.id, oldestBoardId]);
 
   const sieList = useMemo(() => {
     const set = new Set<string>(activeBoard.sieList);
@@ -863,7 +875,6 @@ export default function KanbanPage() {
     setFormErr("");
     try {
       const payload = {
-        boardId: activeBoard.id === "_default" ? "" : activeBoard.id,
         judul,
         sie,
         catatan,
@@ -881,6 +892,7 @@ export default function KanbanPage() {
       } else {
         await addDoc(collection(db, "kanban"), {
           ...payload,
+          boardId: activeBoard.id === "_default" ? "" : activeBoard.id,
           createdAt: serverTimestamp(),
           createdBy: member.nama,
         });
@@ -911,20 +923,30 @@ export default function KanbanPage() {
     }
   }
 
-  async function removeTask(task: KanbanTask) {
-    if (!db) return;
+  function removeTask(task: KanbanTask) {
+    if (!db || deletingTaskId) return;
     if (!member || !canEditSie(task.sie)) {
       setErr(`Kamu bukan anggota ${task.sie || "sie ini"}, tugas ini hanya bisa dibaca.`);
       return;
     }
-    if (!confirm(`Hapus tugas "${task.judul}"?`)) return;
-    setErr("");
-    try {
-      await deleteDoc(doc(db, "kanban", task.id));
-      if (editId === task.id) closeForm();
-    } catch {
-      setErr("Gagal menghapus tugas.");
-    }
+    const database = db;
+    setConfirmTarget({
+      title: "Hapus tugas?",
+      description: `Tugas "${task.judul}" akan dihapus permanen.`,
+      confirmLabel: "Hapus",
+      onConfirm: async () => {
+        setDeletingTaskId(task.id);
+        setErr("");
+        try {
+          await deleteDoc(doc(database, "kanban", task.id));
+          if (editId === task.id) closeForm();
+        } catch {
+          setErr("Gagal menghapus tugas.");
+        } finally {
+          setDeletingTaskId(null);
+        }
+      },
+    });
   }
 
   async function unggahBerkas(file: File): Promise<string> {
@@ -1772,9 +1794,9 @@ export default function KanbanPage() {
                                 <button
                                   type="button"
                                   className="kb-text-btn is-danger"
-                                  disabled={!bisaEdit}
+                                  disabled={!bisaEdit || !!confirmTarget || deletingTaskId === task.id}
                                   title={bisaEdit ? undefined : readonlyReason}
-                                  onClick={() => void removeTask(task)}
+                                  onClick={() => removeTask(task)}
                                 >
                                   Hapus
                                 </button>
@@ -1959,7 +1981,15 @@ export default function KanbanPage() {
                   <button
                     type="button"
                     className="adm-btn small ghost"
-                    onClick={() => setForm((p) => ({ ...p, foto: "" }))}
+                    disabled={!!confirmTarget}
+                    onClick={() =>
+                      setConfirmTarget({
+                        title: "Hapus foto lampiran?",
+                        description: `Foto lampiran pada tugas "${form.judul.trim() || "ini"}" akan dihapus.`,
+                        confirmLabel: "Hapus",
+                        onConfirm: () => setForm((p) => ({ ...p, foto: "" })),
+                      })
+                    }
                   >
                     Hapus foto
                   </button>
@@ -2025,8 +2055,15 @@ export default function KanbanPage() {
                     <button
                       type="button"
                       className="adm-btn small ghost"
+                      disabled={!!confirmTarget}
                       onClick={() =>
-                        setForm((p) => ({ ...p, dokumen: "", dokumenNama: "" }))
+                        setConfirmTarget({
+                          title: "Hapus dokumen lampiran?",
+                          description: `Dokumen "${form.dokumenNama || "Dokumen"}" akan dihapus dari tugas ini.`,
+                          confirmLabel: "Hapus",
+                          onConfirm: () =>
+                            setForm((p) => ({ ...p, dokumen: "", dokumenNama: "" })),
+                        })
                       }
                     >
                       Hapus
@@ -2237,6 +2274,11 @@ export default function KanbanPage() {
           </div>
         </div>
       )}
+
+      <ConfirmHapusModal
+        target={confirmTarget}
+        onClose={() => setConfirmTarget(null)}
+      />
     </div>
   );
 }

@@ -5,6 +5,11 @@ import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { imageUrlTampil } from "@/lib/imageUrl";
 import { PERIODE_AKTIF, PERIODE_DOC_ID } from "@/lib/konfig";
+import {
+  bphRankDariJabatan,
+  isBphDepartemen,
+  normalisasiDepartemen,
+} from "@/lib/pengurus";
 import Header from "@/app/components/Header";
 import Footer from "@/app/components/Footer";
 
@@ -73,10 +78,50 @@ function tierOf(jabatan: string): 0 | 1 | 2 {
   return 2;
 }
 
+function BphTree({ list }: { list: Pengurus[] }) {
+  const gubernur = list.filter((p) => bphRankDariJabatan(p.jabatan) === 1);
+  const wakil = list.filter((p) => bphRankDariJabatan(p.jabatan) === 2);
+  const cabang = list
+    .filter((p) => bphRankDariJabatan(p.jabatan) >= 3)
+    .sort(
+      (a, b) =>
+        bphRankDariJabatan(a.jabatan) - bphRankDariJabatan(b.jabatan) ||
+        a.urutan - b.urutan ||
+        a.nama.localeCompare(b.nama, "id"),
+    );
+
+  const levels = [gubernur, wakil, cabang].filter((lvl) => lvl.length > 0);
+  if (!levels.length) return null;
+
+  const renderLevel = (idx: number): ReactNode => {
+    const level = levels[idx];
+    const hasNext = idx + 1 < levels.length;
+    const childUl = hasNext ? <ul>{renderLevel(idx + 1)}</ul> : null;
+    if (level.length === 1) {
+      return (
+        <li>
+          <PersonCard p={level[0]} />
+          {childUl}
+        </li>
+      );
+    }
+    return level.map((p, i) => (
+      <li key={p.id}>
+        <PersonCard p={p} />
+        {i === 0 ? childUl : null}
+      </li>
+    ));
+  };
+
+  return <ul className="tt-tree">{renderLevel(0)}</ul>;
+}
+
 function DeptTree({ list }: { list: Pengurus[] }) {
   const tiers: Pengurus[][] = [[], [], []];
   for (const p of list) tiers[tierOf(p.jabatan)].push(p);
-  tiers.forEach((t) => t.sort((a, b) => a.urutan - b.urutan));
+  tiers.forEach((t) =>
+    t.sort((a, b) => a.urutan - b.urutan || a.nama.localeCompare(b.nama, "id")),
+  );
 
   const renderTier = (i: number): ReactNode => {
     const tier = tiers[i];
@@ -151,26 +196,42 @@ export default function TentangKamiContent() {
   }, []);
 
   const grouped: Record<string, Pengurus[]> = {};
-  for (const p of pengurus ?? []) (grouped[p.departemen || "Umum"] ||= []).push(p);
-  for (const k of Object.keys(grouped)) grouped[k].sort((a, b) => a.urutan - b.urutan);
+  for (const p of pengurus ?? []) {
+    const dep = normalisasiDepartemen(p.departemen) || "UMUM";
+    (grouped[dep] ||= []).push(p);
+  }
+  for (const k of Object.keys(grouped)) {
+    const bphGroup = isBphDepartemen(k);
+    grouped[k].sort((a, b) =>
+      bphGroup
+        ? bphRankDariJabatan(a.jabatan) - bphRankDariJabatan(b.jabatan) ||
+          a.urutan - b.urutan ||
+          a.nama.localeCompare(b.nama, "id")
+        : a.urutan - b.urutan || a.nama.localeCompare(b.nama, "id"),
+    );
+  }
 
-  // urutkan departemen: pimpinan/inti dulu, PSDM di posisi paling kiri, sisanya alfabetik
-  const isRoot = (d: string) => /pimpinan|bph|inti|ketua/i.test(d);
-  const isPsdm = (d: string) => /psdm/i.test(d);
+  // urutkan departemen: BPH/pimpinan dulu, PSDM di posisi paling kiri, sisanya alfabetik
+  const isPsdm = (d: string) => /\bpsdm\b/i.test(d);
   const deptEntries = Object.entries(grouped).sort((a, b) => {
-    const ar = isRoot(a[0]), br = isRoot(b[0]);
+    const ar = isBphDepartemen(a[0]), br = isBphDepartemen(b[0]);
     if (ar !== br) return ar ? -1 : 1;
     const apr = isPsdm(a[0]), bpr = isPsdm(b[0]);
     if (apr !== bpr) return apr ? -1 : 1;
-    return a[0].localeCompare(b[0]);
+    return a[0].localeCompare(b[0], "id");
   });
 
-  const rootEntry = deptEntries.find(([d]) => isRoot(d));
-  const rootList = rootEntry ? rootEntry[1] : [];
-  const ketua = rootList[0];
-  const wakil = rootList[1];
-  const branchNodes = rootList.slice(2);
-  const deptColumns = deptEntries.filter(([d]) => d !== rootEntry?.[0]);
+  const rootEntries = deptEntries.filter(([d]) => isBphDepartemen(d));
+  const rootLabel = rootEntries[0]?.[0] ?? "BPH";
+  const rootList = rootEntries
+    .flatMap(([, list]) => list)
+    .sort(
+      (a, b) =>
+        bphRankDariJabatan(a.jabatan) - bphRankDariJabatan(b.jabatan) ||
+        a.urutan - b.urutan ||
+        a.nama.localeCompare(b.nama, "id"),
+    );
+  const deptColumns = deptEntries.filter(([d]) => !isBphDepartemen(d));
 
   return (
     <>
@@ -255,36 +316,18 @@ export default function TentangKamiContent() {
                     Data kepengurusan sedang disusun. Pantau terus media sosial
                     kami untuk pembaruan.
                   </p>
-                ) : ketua ? (
+                ) : (
                   <>
                   <div className="tt-org-wrapper">
-                    {/* ---- Blok BPH: Ketua -> Wakil -> cabang (Sekretaris/Bendahara) ---- */}
-                    <ul className="tt-tree">
-                      <li>
-                        <PersonCard p={ketua} />
-                        {wakil && (
-                          <ul>
-                            <li>
-                              <PersonCard p={wakil} />
-                              {branchNodes.length > 0 && (
-                                <ul>
-                                  {branchNodes.map((p) => (
-                                    <li key={p.id}>
-                                      <PersonCard p={p} />
-                                    </li>
-                                  ))}
-                                </ul>
-                              )}
-                            </li>
-                          </ul>
-                        )}
-                      </li>
-                    </ul>
+                    {/* ---- Blok BPH: Gubernur -> Wakil Gubernur -> cabang (Sekretaris & Bendahara) ---- */}
+                    {rootList.length > 0 && <BphTree list={rootList} />}
 
                     {/* ---- Blok departemen: baris terpisah di bawah BPH ---- */}
                     {deptColumns.length > 0 && (
                       <>
-                        <div className="tt-org-connector" aria-hidden="true" />
+                        {rootList.length > 0 && (
+                          <div className="tt-org-connector" aria-hidden="true" />
+                        )}
                         <div className="tt-dept-row">
                           {deptColumns.map(([dep, list]) => (
                             <div key={dep} className="tt-dept-block">
@@ -303,11 +346,11 @@ export default function TentangKamiContent() {
 
                   {/* ---- Mobile: grid per departemen (tree desktop disembunyikan via CSS) ---- */}
                   <div className="tt-org-grid">
-                    {rootEntry && (
+                    {rootList.length > 0 && (
                       <section className="tt-ogroup">
-                        <h3 className="tt-ogroup-title">{rootEntry[0]}</h3>
+                        <h3 className="tt-ogroup-title">{rootLabel}</h3>
                         <div className="tt-ocards">
-                          {rootEntry[1].map((p) => (
+                          {rootList.map((p) => (
                             <PersonCard key={p.id} p={p} />
                           ))}
                         </div>
@@ -325,7 +368,7 @@ export default function TentangKamiContent() {
                     ))}
                   </div>
                   </>
-                ) : null}
+                )}
               </div>
             </section>
           </div>

@@ -295,3 +295,39 @@ export async function syncPicAnggotaFromDb(db: Firestore): Promise<void> {
     // Abaikan jika gagal membaca anggota
   }
 }
+
+function waktuBoardMs(board: Pick<KanbanBoard, "createdAt">): number {
+  return board.createdAt ? board.createdAt.toMillis() : Number.MAX_SAFE_INTEGER;
+}
+
+/** Urutkan daftar papan Kanban dari terbaru ke terlama secara deterministik */
+export function urutkanBoardTerbaru<T extends Pick<KanbanBoard, "id" | "createdAt">>(
+  boards: T[],
+): T[] {
+  return [...boards].sort(
+    (a, b) => waktuBoardMs(b) - waktuBoardMs(a) || a.id.localeCompare(b.id),
+  );
+}
+
+/** ID board tertua dari seluruh daftar board (termasuk yang nonaktif) untuk fallback tugas lama tanpa boardId */
+export function idBoardTertua(
+  boards: Pick<KanbanBoard, "id" | "createdAt">[],
+): string {
+  if (!boards.length) return "";
+  const sorted = [...boards].sort(
+    (a, b) => waktuBoardMs(a) - waktuBoardMs(b) || a.id.localeCompare(b.id),
+  );
+  return sorted[0].id;
+}
+
+/** Cek apakah sebuah tugas milik board tertentu (tugas lama tanpa boardId hanya tampil di board tertua) */
+export function tugasMilikBoard(
+  taskBoardId: string,
+  targetBoardId: string,
+  oldestBoardId: string,
+): boolean {
+  if (targetBoardId === "_default") return true;
+  if (taskBoardId === targetBoardId) return true;
+  const tanpaBoardId = !taskBoardId || taskBoardId === "_default";
+  return tanpaBoardId && !!oldestBoardId && targetBoardId === oldestBoardId;
+}

@@ -12,7 +12,20 @@ import {
 import { db } from "@/lib/firebase";
 import { imageUrlTampil } from "@/lib/imageUrl";
 import { PERIODE_AKTIF } from "@/lib/konfig";
+import { ekstrakNamaAnggotaAktif } from "@/lib/kanban";
+import {
+  BPH_JABATAN_OPTIONS,
+  DEPT_JABATAN_OPTIONS,
+  bphRankDariJabatan,
+  isBphDepartemen,
+  normalisasiDepartemen,
+  urutanDariJabatan,
+} from "@/lib/pengurus";
 import { uploadFotoAdmin } from "@/lib/uploadFoto";
+import {
+  ConfirmHapusModal,
+  type ConfirmHapusTarget,
+} from "@/app/components/ConfirmHapusModal";
 
 type Pengurus = {
   id: string;
@@ -36,12 +49,15 @@ const emptyForm: Pengurus = {
 
 export function PengurusPanel() {
   const [rows, setRows] = useState<Pengurus[]>([]);
+  const [anggotaAktifNames, setAnggotaAktifNames] = useState<string[]>([]);
   const [periodeFilter, setPeriodeFilter] = useState(PERIODE_AKTIF);
   const [f, setF] = useState<Pengurus>(emptyForm);
   const [file, setFile] = useState<File | null>(null);
   const [filePrev, setFilePrev] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmHapusTarget | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   function pilihFile(fl: File | null) {
     if (filePrev) URL.revokeObjectURL(filePrev);
@@ -70,8 +86,37 @@ export function PengurusPanel() {
     [],
   );
 
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db!, "anggota"),
+        (s) =>
+          setAnggotaAktifNames(
+            ekstrakNamaAnggotaAktif(s.docs.map((d) => d.data())),
+          ),
+        () => undefined,
+      ),
+    [],
+  );
+
   const set = (k: keyof Pengurus, v: string | number) =>
     setF((p) => ({ ...p, [k]: v }));
+
+  function handleDepartemenChange(nextDept: string) {
+    setF((p) => {
+      const prevIsBph = isBphDepartemen(p.departemen);
+      const nextIsBph = isBphDepartemen(nextDept);
+      let nextJabatan = p.jabatan;
+      if (prevIsBph !== nextIsBph) {
+        const targetOpts = nextIsBph ? BPH_JABATAN_OPTIONS : DEPT_JABATAN_OPTIONS;
+        const sesuai = targetOpts.some(
+          (o) => o.label.toLowerCase() === p.jabatan.trim().toLowerCase(),
+        );
+        if (!sesuai) nextJabatan = "";
+      }
+      return { ...p, departemen: nextDept, jabatan: nextJabatan };
+    });
+  }
 
   // periode yang pernah dipakai (buat filter)
   const semuaPeriode = Array.from(new Set(rows.map((r) => r.periode))).sort().reverse();
@@ -79,31 +124,57 @@ export function PengurusPanel() {
     ? semuaPeriode
     : [periodeFilter, ...semuaPeriode];
 
-  const departemenUnik = Array.from(new Set(rows.map((r) => r.departemen).filter(Boolean)));
   const tampil = rows.filter((r) => r.periode === periodeFilter);
   const grouped = tampil.reduce<Record<string, Pengurus[]>>((acc, r) => {
-    (acc[r.departemen || "Umum"] ||= []).push(r);
+    const dep = normalisasiDepartemen(r.departemen) || "UMUM";
+    (acc[dep] ||= []).push(r);
     return acc;
   }, {});
+  const groupedEntries = Object.entries(grouped).sort((a, b) => {
+    const aBph = isBphDepartemen(a[0]);
+    const bBph = isBphDepartemen(b[0]);
+    if (aBph !== bBph) return aBph ? -1 : 1;
+    return a[0].localeCompare(b[0], "id");
+  });
+
+  const isBph = isBphDepartemen(f.departemen);
+  const jabatanOptions = isBph ? BPH_JABATAN_OPTIONS : DEPT_JABATAN_OPTIONS;
+  const namaLamaTidakDiDaftar =
+    !!f.nama &&
+    !anggotaAktifNames.some((n) => n.toLowerCase() === f.nama.trim().toLowerCase());
+  const jabatanLamaTidakDiDaftar =
+    !!f.jabatan &&
+    !jabatanOptions.some(
+      (o) => o.label.toLowerCase() === f.jabatan.trim().toLowerCase(),
+    );
 
   function edit(r: Pengurus) {
-    setF({ ...r });
+    setF({
+      ...r,
+      departemen: normalisasiDepartemen(r.departemen),
+    });
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setErr("");
+    const namaClean = f.nama.trim();
+    const departemenClean = normalisasiDepartemen(f.departemen);
+    const jabatanClean = f.jabatan.trim();
+    if (!namaClean || !departemenClean || !jabatanClean) {
+      return setErr("Nama, departemen, dan jabatan wajib diisi.");
+    }
     setBusy(true);
     try {
       let foto_url = f.foto_url;
       if (file) foto_url = await uploadFotoAdmin(file, "pengurus");
       const payload = {
-        nama: f.nama.trim(),
-        jabatan: f.jabatan.trim(),
-        departemen: f.departemen.trim(),
+        nama: namaClean,
+        jabatan: jabatanClean,
+        departemen: departemenClean,
         foto_url,
-        urutan: Number(f.urutan) || 99,
+        urutan: urutanDariJabatan(jabatanClean, departemenClean, f.urutan),
         periode: f.periode.trim() || PERIODE_AKTIF,
       };
       if (f.id) await updateDoc(doc(db!, "pengurus", f.id), payload);
@@ -122,13 +193,28 @@ export function PengurusPanel() {
     }
   }
 
-  async function hapus(r: Pengurus) {
-    if (!confirm(`Hapus ${r.nama}?`)) return;
-    try {
-      await deleteDoc(doc(db!, "pengurus", r.id));
-    } catch {
-      setErr("Gagal hapus: kemungkinan rules belum di-Publish ulang.");
-    }
+  function hapus(r: Pengurus) {
+    if (deletingId) return;
+    setConfirmTarget({
+      title: "Hapus pengurus?",
+      description: `Pengurus "${r.nama}"${r.jabatan ? ` (${r.jabatan})` : ""} akan dihapus dari daftar.`,
+      confirmLabel: "Hapus",
+      onConfirm: async () => {
+        setDeletingId(r.id);
+        setErr("");
+        try {
+          await deleteDoc(doc(db!, "pengurus", r.id));
+          if (f.id === r.id) {
+            setF(emptyForm);
+            pilihFile(null);
+          }
+        } catch {
+          setErr("Gagal hapus: kemungkinan rules belum di-Publish ulang.");
+        } finally {
+          setDeletingId(null);
+        }
+      },
+    });
   }
 
   return (
@@ -146,60 +232,66 @@ export function PengurusPanel() {
         <div className="adm-grid">
           <label>
             Nama
-            <input
+            <select
               className="adm-in"
               required
               value={f.nama}
               onChange={(e) => set("nama", e.target.value)}
-            />
-          </label>
-          <label>
-            Jabatan
-            <input
-              className="adm-in"
-              required
-              placeholder="mis. Ketua BEM"
-              value={f.jabatan}
-              onChange={(e) => set("jabatan", e.target.value)}
-            />
+            >
+              <option value="">
+                {anggotaAktifNames.length
+                  ? "Pilih nama anggota…"
+                  : "Belum ada anggota aktif"}
+              </option>
+              {namaLamaTidakDiDaftar && (
+                <option value={f.nama}>{f.nama}</option>
+              )}
+              {anggotaAktifNames.map((nama) => (
+                <option key={nama} value={nama}>
+                  {nama}
+                </option>
+              ))}
+            </select>
           </label>
           <label>
             Departemen
             <input
               className="adm-in"
-              list="daftar-departemen"
               required
-              placeholder="mis. Pimpinan / Departemen Humas"
+              placeholder="Contoh: BPH, HUMAS, PSDM"
               value={f.departemen}
-              onChange={(e) => set("departemen", e.target.value)}
+              onChange={(e) => handleDepartemenChange(e.target.value)}
             />
-            <datalist id="daftar-departemen">
-              {departemenUnik.map((d) => (
-                <option key={d} value={d} />
-              ))}
-            </datalist>
+            <small className="adm-note">Ketik BPH untuk pengurus inti</small>
           </label>
-          <div className="adm-grid2">
-            <label>
-              Urutan
-              <input
-                className="adm-in"
-                type="number"
-                min={1}
-                value={f.urutan}
-                onChange={(e) => set("urutan", Number(e.target.value))}
-              />
-            </label>
-            <label>
-              Periode
-              <input
-                className="adm-in"
-                required
-                value={f.periode}
-                onChange={(e) => set("periode", e.target.value)}
-              />
-            </label>
-          </div>
+          <label>
+            Jabatan
+            <select
+              className="adm-in"
+              required
+              value={f.jabatan}
+              onChange={(e) => set("jabatan", e.target.value)}
+            >
+              <option value="">Pilih jabatan…</option>
+              {jabatanLamaTidakDiDaftar && (
+                <option value={f.jabatan}>{f.jabatan}</option>
+              )}
+              {jabatanOptions.map((o) => (
+                <option key={o.label} value={o.label}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Periode
+            <input
+              className="adm-in"
+              required
+              value={f.periode}
+              onChange={(e) => set("periode", e.target.value)}
+            />
+          </label>
         </div>
         <div className="adm-grid">
           <label>
@@ -271,13 +363,21 @@ export function PengurusPanel() {
           Belum ada pengurus periode ini. Data sedang disusun.
         </p>
       ) : (
-        Object.entries(grouped).map(([dep, list]) => (
-          <div key={dep} className="adm-dept">
-            <h3 className="adm-dept-title">{dep}</h3>
-            {list
-              .slice()
-              .sort((a, b) => a.urutan - b.urutan)
-              .map((r) => (
+        groupedEntries.map(([dep, list]) => {
+          const bphGroup = isBphDepartemen(dep);
+          return (
+            <div key={dep} className="adm-dept">
+              <h3 className="adm-dept-title">{dep}</h3>
+              {list
+                .slice()
+                .sort((a, b) =>
+                  bphGroup
+                    ? a.urutan - b.urutan ||
+                      bphRankDariJabatan(a.jabatan) - bphRankDariJabatan(b.jabatan) ||
+                      a.nama.localeCompare(b.nama, "id")
+                    : a.urutan - b.urutan || a.nama.localeCompare(b.nama, "id"),
+                )
+                .map((r) => (
                 <div key={r.id} className="adm-item adm-item-person">
                   {r.foto_url && (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -297,7 +397,9 @@ export function PengurusPanel() {
                       Edit
                     </button>
                     <button
+                      type="button"
                       className="adm-btn small danger"
+                      disabled={!!confirmTarget || deletingId === r.id}
                       onClick={() => hapus(r)}
                     >
                       Hapus
@@ -305,9 +407,14 @@ export function PengurusPanel() {
                   </div>
                 </div>
               ))}
-          </div>
-        ))
+            </div>
+          );
+        })
       )}
+      <ConfirmHapusModal
+        target={confirmTarget}
+        onClose={() => setConfirmTarget(null)}
+      />
     </>
   );
 }

@@ -38,6 +38,10 @@ import {
   type AbsenRecord,
 } from "@/lib/absen";
 import { FotoBuktiModal, type FotoBuktiPreview } from "@/app/components/FotoBuktiModal";
+import {
+  ConfirmHapusModal,
+  type ConfirmHapusTarget,
+} from "@/app/components/ConfirmHapusModal";
 
 const MAX_ALASAN = 300;
 
@@ -98,6 +102,7 @@ export default function AbsenPage() {
   const [fotoBusy, setFotoBusy] = useState(false);
   const [izinErr, setIzinErr] = useState("");
   const [fotoModal, setFotoModal] = useState<FotoBuktiPreview | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<ConfirmHapusTarget | null>(null);
   const [sekarang, setSekarang] = useState(() => new Date());
   const [navMenuOpen, setNavMenuOpen] = useState(false);
   const navWrapRef = useRef<HTMLDivElement>(null);
@@ -873,11 +878,18 @@ export default function AbsenPage() {
                           <button
                             type="button"
                             className="adm-btn small ghost"
-                            onClick={() => {
-                              setFotoBukti("");
-                              setFotoNama("");
-                            }}
-                            disabled={sedangProses}
+                            onClick={() =>
+                              setConfirmTarget({
+                                title: "Hapus foto bukti?",
+                                description: `Foto bukti izin "${fotoNama || "lampiran ini"}" akan dihapus.`,
+                                confirmLabel: "Hapus",
+                                onConfirm: () => {
+                                  setFotoBukti("");
+                                  setFotoNama("");
+                                },
+                              })
+                            }
+                            disabled={sedangProses || !!confirmTarget}
                           >
                             Hapus
                           </button>
@@ -961,6 +973,10 @@ export default function AbsenPage() {
         })
       )}
       <FotoBuktiModal preview={fotoModal} onClose={() => setFotoModal(null)} />
+      <ConfirmHapusModal
+        target={confirmTarget}
+        onClose={() => setConfirmTarget(null)}
+      />
 
       {anggotaStatus === "aktif" && sesiLoaded && (sesiTutup.length > 0 || rekapSaya.hadir + rekapSaya.telat + rekapSaya.ijin + rekapSaya.alpha > 0) && (
         <section className="abs-kartu abs-riwayat" aria-label="Riwayat kehadiran">
