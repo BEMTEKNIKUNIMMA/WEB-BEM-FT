@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Image from "next/image";
 import {
   addDoc,
   collection,
@@ -10,7 +11,11 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { DEFAULT_AVATAR_URL, imageUrlTampil } from "@/lib/imageUrl";
+import {
+  DEFAULT_AVATAR_URL,
+  imageUrlTampil,
+  isOptimizableImageUrl,
+} from "@/lib/imageUrl";
 import { PERIODE_AKTIF } from "@/lib/konfig";
 import { ekstrakNamaAnggotaAktif } from "@/lib/kanban";
 import {
@@ -53,13 +58,14 @@ function AdminAvatar({ nama, url }: { nama: string; url: string }) {
   const [gagal, setGagal] = useState(false);
   const src = !url || gagal ? DEFAULT_AVATAR_URL : imageUrlTampil(url);
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <Image
       className="adm-avatar"
       src={src}
       alt={nama}
       width={56}
       height={56}
+      sizes="56px"
+      unoptimized={!isOptimizableImageUrl(src)}
       referrerPolicy="no-referrer"
       onError={() => {
         if (!gagal && url) setGagal(true);

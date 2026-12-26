@@ -1,9 +1,14 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Image from "next/image";
 import { collection, doc, getDoc, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { DEFAULT_AVATAR_URL, imageUrlTampil } from "@/lib/imageUrl";
+import {
+  DEFAULT_AVATAR_URL,
+  imageUrlTampil,
+  isOptimizableImageUrl,
+} from "@/lib/imageUrl";
 import { PERIODE_AKTIF, PERIODE_DOC_ID } from "@/lib/konfig";
 import {
   bphRankDariJabatan,
@@ -32,13 +37,14 @@ function PersonFoto({ nama, url }: { nama: string; url: string }) {
   const [gagal, setGagal] = useState(false);
   const src = !url || gagal ? DEFAULT_AVATAR_URL : imageUrlTampil(url);
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <Image
       src={src}
       alt={nama}
       width={104}
       height={104}
-      loading="lazy"
+      sizes="104px"
+      loading="eager"
+      unoptimized={!isOptimizableImageUrl(src)}
       referrerPolicy="no-referrer"
       onError={() => {
         if (!gagal && url) setGagal(true);

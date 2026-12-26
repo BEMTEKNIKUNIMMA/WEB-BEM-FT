@@ -14,3 +14,20 @@ export function imageUrlTampil(u?: string): string {
     return `https://lh3.googleusercontent.com/d/${m2[1]}=w1200`;
   return u;
 }
+
+/** Cek apakah URL aman dioptimalkan via Next.js Image Optimization (sesuai remotePatterns). */
+export function isOptimizableImageUrl(src: string): boolean {
+  if (!src) return false;
+  if (src.startsWith("/") && !src.startsWith("//")) return true;
+  try {
+    const { protocol, hostname, pathname } = new URL(src);
+    if (protocol !== "https:") return false;
+    return (
+      hostname === "firebasestorage.googleapis.com" ||
+      hostname.endsWith(".public.blob.vercel-storage.com") ||
+      (hostname === "lh3.googleusercontent.com" && pathname.startsWith("/d/"))
+    );
+  } catch {
+    return false;
+  }
+}
