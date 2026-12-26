@@ -84,6 +84,7 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  defaultViewValue?: string;
 };
 
 /** Pemilih tanggal dan jam format Indonesia 24 jam (WIB) tanpa AM/PM. */
@@ -92,6 +93,7 @@ export function DateTimeIndo({
   value,
   onChange,
   placeholder = "Pilih tanggal & jam (24 jam)",
+  defaultViewValue,
 }: Props) {
   const parsed = useMemo(() => parseLocalValue(value), [value]);
   const [open, setOpen] = useState(false);
@@ -106,7 +108,9 @@ export function DateTimeIndo({
   const minuteListRef = useRef<HTMLDivElement>(null);
 
   function bukaPicker() {
-    const base = parseLocalValue(value);
+    const base =
+      parseLocalValue(value) ??
+      (defaultViewValue ? parseLocalValue(defaultViewValue) : null);
     const now = new Date();
     setViewYear(base?.year ?? now.getFullYear());
     setViewMonth(base?.month ?? now.getMonth());
@@ -160,8 +164,8 @@ export function DateTimeIndo({
       year: now.getFullYear(),
       month: now.getMonth(),
       day: now.getDate(),
-      hour: Number(jamInput) || now.getHours(),
-      minute: Number(menitInput) || now.getMinutes(),
+      hour: jamInput !== "" ? Number(jamInput) : now.getHours(),
+      minute: menitInput !== "" ? Number(menitInput) : now.getMinutes(),
     };
   }
 

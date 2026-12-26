@@ -12,6 +12,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { imageUrlTampil } from "@/lib/imageUrl";
+import { formatRentangTanggal } from "@/lib/tanggal";
 import { uploadFotoAdmin } from "@/lib/uploadFoto";
 import { DateTimeIndo } from "./DateTimeIndo";
 import {
@@ -41,6 +42,7 @@ const emptyForm = {
   kategori: "",
   status: "aktif",
   tanggal: "",
+  tanggalSelesai: "",
   gambar: "",
   deskripsi: "",
 };
@@ -99,8 +101,10 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
     [koleksi, label],
   );
 
-  const set = (k: keyof typeof emptyForm, v: string) =>
+  const set = (k: keyof typeof emptyForm, v: string) => {
+    if (err) setErr("");
     setF((p) => ({ ...p, [k]: v }));
+  };
 
   function resetAllPreviews() {
     for (const u of previewUrlsRef.current) {
@@ -138,6 +142,9 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
 
   function edit(r: Row) {
     const t = (r.d.tanggal as { toDate?: () => Date } | null)?.toDate?.();
+    const tSelesai = (
+      r.d.tanggalSelesai as { toDate?: () => Date } | null
+    )?.toDate?.();
     const list = ekstrakGambarList(r.d);
     setF({
       id: r.id,
@@ -145,6 +152,7 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
       kategori: (r.d.kategori as string) ?? "",
       status: (r.d.status as string) ?? "aktif",
       tanggal: t ? toLocal(t) : "",
+      tanggalSelesai: tSelesai ? toLocal(tSelesai) : "",
       gambar: list[0] ?? "",
       deskripsi: (r.d.deskripsi as string) ?? "",
     });
@@ -158,6 +166,24 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setErr("");
+
+    const mulaiDate = f.tanggal ? new Date(f.tanggal) : null;
+    const selesaiDate =
+      koleksi === "proker" && f.tanggalSelesai
+        ? new Date(f.tanggalSelesai)
+        : null;
+
+    if (koleksi === "proker" && selesaiDate) {
+      if (!mulaiDate) {
+        setErr("Isi tanggal mulai terlebih dahulu sebelum mengisi tanggal berakhir.");
+        return;
+      }
+      if (selesaiDate.getTime() < mulaiDate.getTime()) {
+        setErr("Tanggal berakhir tidak boleh lebih awal dari tanggal mulai.");
+        return;
+      }
+    }
+
     setBusy(true);
     try {
       let gambar = f.gambar;
@@ -184,9 +210,12 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
         kategori: f.kategori,
         status: f.status,
         gambar,
-        tanggal: f.tanggal ? Timestamp.fromDate(new Date(f.tanggal)) : null,
+        tanggal: mulaiDate ? Timestamp.fromDate(mulaiDate) : null,
       };
       if (koleksi === "proker") {
+        payload.tanggalSelesai = selesaiDate
+          ? Timestamp.fromDate(selesaiDate)
+          : null;
         payload.gambarList = gambarList ?? [];
       }
 
@@ -241,6 +270,9 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
   }
 
   const ts = (f.tanggal ? new Date(f.tanggal) : null) as Date | null;
+  const tsSelesai = (
+    koleksi === "proker" && f.tanggalSelesai ? new Date(f.tanggalSelesai) : null
+  ) as Date | null;
 
   return (
     <>
@@ -256,7 +288,11 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
           </p>
         </div>
         <div className="adm-grid">
-          <label>
+          <label
+            style={
+              koleksi === "proker" ? { gridColumn: "1 / -1" } : undefined
+            }
+          >
             Judul
             <input
               className="adm-in"
@@ -287,14 +323,36 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
             </select>
           </label>
           <div className="adm-field">
-            <label htmlFor="koleksi-tanggal">Tanggal (WIB · 24 jam)</label>
+            <label htmlFor="koleksi-tanggal">
+              {koleksi === "proker"
+                ? "Tanggal mulai (WIB · 24 jam)"
+                : "Tanggal (WIB · 24 jam)"}
+            </label>
             <DateTimeIndo
               id="koleksi-tanggal"
               value={f.tanggal}
               onChange={(v) => set("tanggal", v)}
-              placeholder="Pilih tanggal & jam"
+              placeholder={
+                koleksi === "proker"
+                  ? "Pilih tanggal & jam mulai"
+                  : "Pilih tanggal & jam"
+              }
             />
           </div>
+          {koleksi === "proker" && (
+            <div className="adm-field">
+              <label htmlFor="koleksi-tanggal-berakhir">
+                Tanggal berakhir (opsional · WIB)
+              </label>
+              <DateTimeIndo
+                id="koleksi-tanggal-berakhir"
+                value={f.tanggalSelesai}
+                defaultViewValue={f.tanggal}
+                onChange={(v) => set("tanggalSelesai", v)}
+                placeholder="Pilih tanggal & jam berakhir"
+              />
+            </div>
+          )}
         </div>
         <label>
           Deskripsi
@@ -407,13 +465,20 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
               Batal edit
             </button>
           )}
-          {ts && <span className="adm-note">tersimpan sbg timestamp</span>}
+          {(ts || tsSelesai) && (
+            <span className="adm-note">tersimpan sbg timestamp</span>
+          )}
         </div>
       </form>
 
       <div className="adm-list">
         {rows.map((r) => {
           const rt = (r.d.tanggal as { toDate?: () => Date } | null)?.toDate?.();
+          const rtSelesai =
+            koleksi === "proker"
+              ? (r.d.tanggalSelesai as { toDate?: () => Date } | null)?.toDate?.()
+              : undefined;
+          const rentangTanggal = formatRentangTanggal(rt, rtSelesai);
           return (
             <div key={r.id} className="adm-item">
               <div>
@@ -427,14 +492,7 @@ export function KoleksiPanel({ koleksi }: { koleksi: Koleksi }) {
                 </span>
                 <small>
                   {((r.d.kategori as string) || "") +
-                    (rt
-                      ? " · " +
-                        rt.toLocaleDateString("id-ID", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })
-                      : "") +
+                    (rentangTanggal ? " · " + rentangTanggal : "") +
                     (koleksi === "proker"
                       ? ` · ${ekstrakGambarList(r.d).length} foto`
                       : "")}

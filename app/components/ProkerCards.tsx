@@ -5,6 +5,7 @@ import Image from "next/image";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { imageUrlTampil } from "@/lib/imageUrl";
+import { formatRentangTanggal } from "@/lib/tanggal";
 
 type Post = {
   id: string;
@@ -190,10 +191,6 @@ function ProkerMediaSlider({
 }
 
 
-function formatTanggal(d: Date): string {
-  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
-}
-
 // Drop the fixed placeholder height only once Firestore has answered
 // (list, empty or error). Called from a layout effect so the attribute lands
 // in the SAME paint as the content — no intermediate collapse to 0.
@@ -224,6 +221,10 @@ useEffect(() => {
           .filter((d) => d.data().status !== "draft")
           .map((d) => {
             const x = d.data();
+            const mulai = x.tanggal?.toDate ? x.tanggal.toDate() : null;
+            const selesai = x.tanggalSelesai?.toDate
+              ? x.tanggalSelesai.toDate()
+              : null;
             return {
               ts: x.tanggal?.seconds ?? -1,
               post: {
@@ -231,7 +232,7 @@ useEffect(() => {
                 title: x.judul ?? "",
                 description: x.deskripsi ?? "",
                 images: ekstrakGambarProker(x),
-                date: x.tanggal?.toDate ? formatTanggal(x.tanggal.toDate()) : "",
+                date: formatRentangTanggal(mulai, selesai),
                 categoryTitle: x.kategori ?? "",
               } as Post,
             };
@@ -287,7 +288,7 @@ useEffect(() => {
                 staggerMs={idx * 700}
               />
               <div className="flex max-w-xl grow flex-col justify-between">
-                <div className="mt-8 flex items-center gap-x-4 text-xs">
+                <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
                   {post.date && (
                     <time className="text-gray-500">{post.date}</time>
                   )}
