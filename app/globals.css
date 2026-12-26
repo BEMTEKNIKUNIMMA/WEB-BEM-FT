@@ -12817,7 +12817,7 @@ body.nav-hide .header-module-scss-module__N7vucW__wrapper {
   }
 
   .sec-ph-proker {
-    min-height: 1510px;
+    min-height: 560px;
   }
 
   .sec-ph-asp {
@@ -14811,6 +14811,10 @@ body.nav-hide .header-module-scss-module__N7vucW__wrapper {
 }
 
 /* ============= SLIDER 4 FOTO PROKER (beranda & admin) ============= */
+.proker-slider {
+  touch-action: pan-y;
+}
+
 .proker-slider-track {
   display: flex;
   width: 100%;
@@ -14927,4 +14931,119 @@ body.nav-hide .header-module-scss-module__N7vucW__wrapper {
   max-height: 130px;
   object-fit: cover;
   border-radius: 10px;
+}
+
+/* ============= CAROUSEL GESER DAFTAR PROKER (BERANDA) ============= */
+.proker-carousel-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.proker-carousel-hint {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-grey-3);
+}
+
+.proker-carousel-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.proker-carousel-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--color-light);
+  background: var(--color-white);
+  color: var(--color-blue-1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.proker-carousel-btn:hover:not(:disabled) {
+  background: #f3f0ff;
+  border-color: var(--color-blue-3);
+  color: var(--color-blue-3);
+}
+
+.proker-carousel-btn:active:not(:disabled) {
+  background: #e9e3ff;
+}
+
+.proker-carousel-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.proker-carousel-btn:focus-visible,
+.proker-carousel-track:focus-visible {
+  outline: 2px solid var(--color-blue-3);
+  outline-offset: 2px;
+}
+
+.proker-carousel-track {
+  display: flex;
+  gap: 24px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-left: 2px;
+  padding: 4px 2px 28px;
+  border-radius: 16px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #d6cff7 transparent;
+}
+
+.proker-carousel-track::-webkit-scrollbar {
+  height: 6px;
+}
+
+.proker-carousel-track::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.proker-carousel-track::-webkit-scrollbar-thumb {
+  background: #d6cff7;
+  border-radius: 999px;
+}
+
+.proker-carousel-card {
+  flex: 0 0 calc(100% - 36px);
+  scroll-snap-align: start;
+  min-width: 0;
+}
+
+.proker-carousel-track.is-single .proker-carousel-card {
+  flex: 0 0 100%;
+}
+
+@media (min-width: 640px) {
+  .proker-carousel-card {
+    flex: 0 0 calc((100% - 24px) / 2);
+  }
+}
+
+@media (min-width: 1024px) {
+  .proker-carousel-track {
+    gap: 32px;
+  }
+
+  .proker-carousel-card {
+    flex: 0 0 calc((100% - 64px) / 3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proker-carousel-btn {
+    transition: none;
+  }
 }

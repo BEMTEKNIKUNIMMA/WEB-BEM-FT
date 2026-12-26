@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { collection, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { imageUrlTampil } from "@/lib/imageUrl";
@@ -201,53 +202,99 @@ function markReady() {
 }
 
 export default function ProkerCards() {
-// null = masih memuat; [] = memang belum ada proker tayang
-const [posts, setPosts] = useState<Post[] | null>(() => (db ? null : []));
-const [gagal, setGagal] = useState(false);
-const [expanded, setExpanded] = useState<string | null>(null);
+  // null = masih memuat; [] = memang belum ada proker tayang
+  const [posts, setPosts] = useState<Post[] | null>(() => (db ? null : []));
+  const [gagal, setGagal] = useState(false);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(false);
 
-useLayoutEffect(() => {
-  if (posts !== null) markReady();
-}, [posts]);
+  const syncScrollNav = useCallback(() => {
+    const el = trackRef.current;
+    if (!el) {
+      setCanPrev(false);
+      setCanNext(false);
+      return;
+    }
+    setCanPrev(el.scrollLeft > 4);
+    setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
+  }, []);
 
-useEffect(() => {
-  if (!db) return;
-  // ponytail: collection kecil → ambil semua, sort + filter "draft" client-side.
-  getDocs(collection(db, "proker"))
-    .then((snap) => {
-      setGagal(false);
-      setPosts(
-        snap.docs
-          .filter((d) => d.data().status !== "draft")
-          .map((d) => {
-            const x = d.data();
-            const mulai = x.tanggal?.toDate ? x.tanggal.toDate() : null;
-            const selesai = x.tanggalSelesai?.toDate
-              ? x.tanggalSelesai.toDate()
-              : null;
-            return {
-              ts: x.tanggal?.seconds ?? -1,
-              post: {
-                id: d.id,
-                title: x.judul ?? "",
-                description: x.deskripsi ?? "",
-                images: ekstrakGambarProker(x),
-                date: formatRentangTanggal(mulai, selesai),
-                categoryTitle: x.kategori ?? "",
-              } as Post,
-            };
-          })
-          .sort((a, b) => b.ts - a.ts)
-          .slice(0, 3)
-          .map((r) => r.post),
-      );
-    })
-    .catch((e) => {
-      console.warn("gagal ambil proker dari Firestore:", e);
-      setGagal(true);
-      setPosts([]);
+  useLayoutEffect(() => {
+    if (posts !== null) markReady();
+    syncScrollNav();
+  }, [posts, syncScrollNav]);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const onResize = () => syncScrollNav();
+    window.addEventListener("resize", onResize);
+    let ro: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(onResize);
+      ro.observe(el);
+    }
+    return () => {
+      window.removeEventListener("resize", onResize);
+      ro?.disconnect();
+    };
+  }, [posts, syncScrollNav]);
+
+  useEffect(() => {
+    if (!db) return;
+    // ponytail: collection kecil → ambil semua, sort + filter "draft" client-side.
+    getDocs(collection(db, "proker"))
+      .then((snap) => {
+        setGagal(false);
+        setPosts(
+          snap.docs
+            .filter((d) => d.data().status !== "draft")
+            .map((d) => {
+              const x = d.data();
+              const mulai = x.tanggal?.toDate ? x.tanggal.toDate() : null;
+              const selesai = x.tanggalSelesai?.toDate
+                ? x.tanggalSelesai.toDate()
+                : null;
+              return {
+                ts: x.tanggal?.seconds ?? -1,
+                post: {
+                  id: d.id,
+                  title: x.judul ?? "",
+                  description: x.deskripsi ?? "",
+                  images: ekstrakGambarProker(x),
+                  date: formatRentangTanggal(mulai, selesai),
+                  categoryTitle: x.kategori ?? "",
+                } as Post,
+              };
+            })
+            .sort((a, b) => b.ts - a.ts)
+            .map((r) => r.post),
+        );
+      })
+      .catch((e) => {
+        console.warn("gagal ambil proker dari Firestore:", e);
+        setGagal(true);
+        setPosts([]);
+      });
+  }, []);
+
+  function geserDaftar(arah: -1 | 1) {
+    const el = trackRef.current;
+    if (!el) return;
+    const firstCard = el.querySelector<HTMLElement>(".proker-carousel-card");
+    const style = window.getComputedStyle(el);
+    const gap = parseFloat(style.columnGap || style.gap || "0") || 0;
+    const step = firstCard ? firstCard.offsetWidth + gap : el.clientWidth * 0.85;
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({
+      left: arah * step,
+      behavior: reduceMotion ? "auto" : "smooth",
     });
-}, []);
+  }
 
   if (posts === null) return <div className="sec-ph-inner" aria-hidden />; // masih memuat
 
@@ -273,21 +320,67 @@ useEffect(() => {
       </div>
     );
 
+  const tampilkanNav = canPrev || canNext;
+
   return (
     <div className="pb-24 sm:pb-32">
       <div className="mx-auto max-w-7xl px-6 lg:px-8">
-        <div className="mx-auto grid max-w-2xl grid-cols-1 gap-x-8 gap-y-20 lg:mx-0 lg:max-w-none lg:grid-cols-3">
+        {tampilkanNav && (
+          <div className="proker-carousel-bar">
+            <span className="proker-carousel-hint">
+              {posts.length} program kerja · geser untuk melihat yang lain
+            </span>
+            <div className="proker-carousel-nav">
+              <button
+                type="button"
+                className="proker-carousel-btn"
+                aria-label="Program kerja sebelumnya"
+                disabled={!canPrev}
+                onClick={() => geserDaftar(-1)}
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="proker-carousel-btn"
+                aria-label="Program kerja berikutnya"
+                disabled={!canNext}
+                onClick={() => geserDaftar(1)}
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        <div
+          ref={trackRef}
+          className={`proker-carousel-track${posts.length === 1 ? " is-single" : ""}`}
+          role="region"
+          aria-label="Daftar program kerja"
+          tabIndex={0}
+          onScroll={syncScrollNav}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowLeft") {
+              e.preventDefault();
+              geserDaftar(-1);
+            } else if (e.key === "ArrowRight") {
+              e.preventDefault();
+              geserDaftar(1);
+            }
+          }}
+        >
           {posts.map((post, idx) => (
             <article
               key={post.id}
-              className="flex flex-col items-start justify-between"
+              className="proker-carousel-card flex flex-col items-start"
             >
               <ProkerMediaSlider
                 images={post.images}
                 title={post.title}
                 staggerMs={idx * 700}
               />
-              <div className="flex max-w-xl grow flex-col justify-between">
+              <div className="flex w-full flex-col">
                 <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
                   {post.date && (
                     <time className="text-gray-500">{post.date}</time>
@@ -298,7 +391,7 @@ useEffect(() => {
                     </span>
                   )}
                 </div>
-                <div className="group relative grow">
+                <div className="group relative">
                   <h3 className="mt-3 text-lg/6 font-semibold text-gray-900">
                     {post.title}
                   </h3>
